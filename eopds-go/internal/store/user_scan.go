@@ -19,7 +19,8 @@ func (s *DBStore) userSelectCols(prefix ...string) string {
 		col("email") + ", " + col("password_hash") + ", " + col("role") + ", " +
 		col("is_root") + ", " + col("is_active") + ", " + col("avatar") + ", " +
 		col("allow_adult") + ", " + col("pref_lang") + ", " + col("pref_theme") + ", " +
-		col("read_font") + ", " + col("read_font_size") + ", " + s.createdAtExpr(p+"created_at")
+		col("read_font") + ", " + col("read_font_size") + ", " +
+		"COALESCE(" + col("email_verified_at") + ", 0), " + s.createdAtExpr(p+"created_at")
 }
 
 // scanUser разбирает строку users (в порядке userSelectCols) в *User.
@@ -30,7 +31,8 @@ func scanUser(r rowScanner) (*User, error) {
 	err := r.Scan(
 		&u.ID, &u.Username, &u.DisplayName, &email, &u.PasswordHash, &u.Role,
 		&isRoot, &isActive, &avatar, &allowAdult,
-		&u.PrefLang, &u.PrefTheme, &u.ReadFont, &u.ReadFontSize, &u.CreatedAt,
+		&u.PrefLang, &u.PrefTheme, &u.ReadFont, &u.ReadFontSize,
+		&u.EmailVerifiedAt, &u.CreatedAt,
 	)
 	if err != nil {
 		return nil, err

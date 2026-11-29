@@ -294,14 +294,6 @@ select:focus {
   background: var(--accent-hover);
 }
 
-.btn-danger {
-  background: #b3261e;
-}
-
-.btn-danger:hover {
-  background: #8f1d17;
-}
-
 .danger-zone {
   margin-top: 8px;
 }
@@ -390,21 +382,6 @@ select:focus {
   display: block;
 }
 
-.path-list {
-  margin: 8px 0 16px;
-  padding-left: 0;
-  list-style: none;
-}
-
-.path-list li {
-  padding: 6px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.path-list code {
-  font-size: 13px;
-}
-
 .scan-run {
   display: flex;
   align-items: center;
@@ -480,11 +457,6 @@ select:focus {
   font-size: 12px;
 }
 
-.logout-form {
-  display: inline-flex;
-  margin: 0;
-}
-
 .portal-actions {
   margin-top: 16px;
 }
@@ -523,17 +495,100 @@ select:focus {
   width: 38px;
 }
 
-.scan-dirs-actions {
+/* ==== Единый набор элементов форм (профиль, сканирование, почта) ====
+   Один шаблон разметки во всех разделах настроек:
+     <section class="form-section">
+       <h2 class="section-title">…</h2>
+       <p class="muted small">…</p>
+       <label class="row">…</label>
+       <div class="form-actions"> <button …>…</button> </div>
+     </section>
+   Кнопки действий — стиль «Загрузить фото» из профиля:
+   компактная кнопка с рамкой, не на всю ширину. */
+
+/* Секция формы: отступы между блоками едины везде. */
+.form-section { margin: 0 0 20px; }
+.form-section:last-child { margin-bottom: 0; }
+.form-section > .section-title { margin-top: 0; }
+
+/* Ряд кнопок под полями (сохранить, проверить, отправить…). */
+.form-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
-  margin-top: 10px;
+  margin-top: 14px;
 }
 
-.btn-inline {
-  width: auto;
-  padding: 9px 18px;
-  margin: 0;
+/* Базовая кнопка-действие: как «Загрузить фото» в профиле (dl-link). */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color .12s, border-color .12s, background-color .12s;
+}
+.btn:hover { color: var(--accent); border-color: var(--accent); background: var(--hover-bg); }
+.btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
+.btn:disabled, .btn.is-busy { opacity: .55; cursor: default; }
+
+/* Главная кнопка секции — та же форма, но цветом акцента (для сохранения). */
+.btn-accent { color: var(--accent); border-color: var(--accent); }
+.btn-accent:hover { color: var(--btn-text); background: var(--accent); border-color: var(--accent); }
+
+/* Опасное действие — стиль тот же, цвет предупреждающий. */
+.btn-dark-danger { color: #b3261e; border-color: #b3261e; }
+.btn-dark-danger:hover { color: #fff; background: #b3261e; border-color: #b3261e; }
+
+/* Обёртка переключателя в строке действий — выравнивание по кнопкам. */
+.form-actions .switch { margin: 0; }
+
+/* Строка профиля/предпочтений: подпись слева, поле справа (прижато к
+   правому краю). Одно на всю ширину — никакого вертикального «размазывания». */
+.pref-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 10px 0;
+}
+
+.pref-row > span {
+  flex: 0 1 auto;
+}
+
+/* Поле не растягивается на всю ширину: фиксированная (но не слишком
+   широкая) ширина, прижато вправо. */
+.pref-row > select,
+.pref-row > input,
+.pref-row > .pw-wrap {
+  flex: 0 0 240px;
+  width: 240px;
+  max-width: 100%;
+}
+
+/* На узких экранах — обратно в столбик, поле на всю ширину. */
+@media (max-width: 520px) {
+  .pref-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pref-row > select,
+  .pref-row > input,
+  .pref-row > .pw-wrap {
+    flex: 1 1 auto;
+    width: 100%;
+  }
 }
 
 /* --- Таблицы и бейджи --- */
@@ -655,21 +710,141 @@ select:focus {
 }
 
 /* --- Футер --- */
+/* Верхней линии нет: блоки футера — отдельные рамки (карточки). */
 .site-footer {
-  border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: 12px;
 }
 
-.footer-inner {
+/* ---- Футер: сетка 2 строки (случайная книга / новые поступления + полка) ----
+   Все три блока оформлены одинаково: `.foot-card` = рамка карточки, внутри —
+   заголовок `.foot-title` и содержимое. */
+.footer-grid {
   max-width: 980px;
   margin: 0 auto;
-  padding: 16px 20px;
+  padding: 18px 20px;
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.foot-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  min-width: 0;
+}
+
+.foot-title {
+  display: block;
+  font-size: 12px;
+  letter-spacing: .06em;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+
+.footer-random .random-card {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.random-cover img {
+  border-radius: 8px;
+  display: block;
+}
+
+.random-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.random-title {
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+
+.random-title a {
+  color: var(--text);
+}
+
+.random-title a:hover {
+  color: var(--accent);
+}
+
+.random-annot {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+
+.random-body .small,
+.random-body .muted.small {
+  font-size: 12px;
+  margin: 2px 0;
+}
+
+.footer-bottom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 640px) {
+  .footer-bottom {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --- Обложки в ряду (полки: футер, популярные на дашборде, новые поступления) ---
+   Единый вид во всех местах: одна ширина, пропорции обложки, обрезка
+   длинных названий до двух строк. */
+.shelf-grid {
+  display: flex;
+  gap: 10px;
   flex-wrap: wrap;
 }
+
+.shelf-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 84px;
+  text-decoration: none;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+  gap: 6px;
+}
+
+.shelf-item img {
+  width: 64px;
+  height: 88px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--hint-bg);
+}
+
+.shelf-item:hover {
+  color: var(--accent);
+}
+
+.shelf-item:hover img {
+  border-color: var(--accent);
+}
+
+.shelf-item span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.3;
+}
+
+.footer-link { color: inherit; text-decoration: none; }
+.footer-link:hover { color: var(--accent); }
 
 @media (max-width: 480px) {
   .card {
@@ -716,25 +891,6 @@ select:focus {
   border-color: transparent;
 }
 
-.lib-search {
-  display: flex;
-  gap: 6px;
-  margin-left: auto;
-}
-
-.lib-search input {
-  padding: 6px 8px;
-  border: 1px solid var(--border, #ccc);
-  border-radius: 6px;
-  min-width: 180px;
-}
-
-.lib-search button {
-  padding: 6px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
 .lib-crumb {
   margin: 12px 0;
   display: flex;
@@ -743,53 +899,19 @@ select:focus {
   align-items: baseline;
 }
 
-.alphabet {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.alpha-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 44px;
-  padding: 8px;
-  border: 1px solid var(--border, #ccc);
-  border-radius: 8px;
-  text-decoration: none;
-  color: inherit;
-}
-
-.alpha-item:hover {
-  border-color: var(--accent, #2563eb);
-}
-
-.alpha-key {
-  font-weight: 700;
-  font-size: 1.1rem;
-  text-transform: uppercase;
-}
-
-.alpha-count {
-  font-size: .75rem;
-  opacity: .7;
-}
-
-.book-list,
-.entity-list {
+.book-list {
   list-style: none;
   padding: 0;
   margin: 8px 0;
 }
 
-.book-row,
-.entity-row {
+/* Строка списка книг/сущностей (authors, series, genres, каталог). */
+.book-row {
   padding: 10px 0;
   border-bottom: 1px solid var(--border, #e5e5e5);
 }
 
+/* Строка-сущность: название слева, счётчик/действия справа. */
 .entity-row {
   display: flex;
   justify-content: space-between;
@@ -873,134 +995,6 @@ select:focus {
   border: none;
 }
 
-/* ---- Футер: сетка 2 строки (случайная книга / полка + статистика) ---- */
-.footer-grid {
-  max-width: 980px;
-  margin: 0 auto;
-  padding: 18px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.footer-grid h5 {
-  font-size: 12px;
-  letter-spacing: .06em;
-  color: var(--muted);
-  margin: 0 0 8px;
-}
-
-.footer-random .random-card {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 12px;
-}
-
-.random-cover img {
-  border-radius: 8px;
-  display: block;
-}
-
-.random-body {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.random-title {
-  font-weight: 600;
-  margin: 0 0 6px;
-}
-
-.random-title a {
-  color: var(--text);
-}
-
-.random-title a:hover {
-  color: var(--accent);
-}
-
-.random-annot {
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--muted);
-  margin: 6px 0 0;
-}
-
-.random-body .small,
-.random-body .muted.small {
-  font-size: 12px;
-  margin: 2px 0;
-}
-
-.footer-bottom {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-@media (max-width: 640px) {
-  .footer-bottom {
-    grid-template-columns: 1fr;
-  }
-}
-
-.shelf-grid {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.shelf-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 84px;
-  text-decoration: none;
-  color: var(--muted);
-  font-size: 11px;
-  text-align: center;
-  gap: 4px;
-}
-
-.shelf-item img {
-  border-radius: 8px;
-  border: 1px solid var(--border);
-}
-
-.shelf-item:hover {
-  color: var(--accent);
-}
-
-.shelf-item span {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.footer-stats p {
-  margin: 0 0 8px;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.footer-stats .label {
-  font-size: 12px;
-}
-
-.footer-version {
-  margin-top: 8px;
-}
-
-.footer-version a {
-  color: var(--accent);
-}
-
-.footer-link { color: inherit; text-decoration: none; }
-.footer-link:hover { color: var(--accent); }
 
 /* Кнопка удаления с полки (в списке книг на полке). */
 .shelf-remove-form { margin-top: 8px; }
@@ -1231,12 +1225,7 @@ select:focus {
 @media (max-width: 640px) {
   .popular-cols { grid-template-columns: 1fr; }
 }
-.popular-col h5 {
-  font-size: 12px;
-  letter-spacing: .06em;
-  color: var(--muted);
-  margin: 0 0 8px;
-}
+.popular-col .foot-title { margin-bottom: 8px; }
 /* Страница «Популярные книги»: вкладки и сортировка. */
 .popular-head { margin-bottom: 12px; }
 .popular-tabs { margin: 0; align-items: center; }
@@ -1336,6 +1325,14 @@ select:focus {
 }
 .settings-content { max-width: 720px; }
 
+/* Профиль: несколько отдельных карточек-модулей друг под другом
+   (профиль / смена пароля / безопасность) с отступом между рамками. */
+.prof-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 /* ==== Профиль: аватар и сводка ==== */
 .prof-identity {
   display: flex;
@@ -1370,19 +1367,26 @@ select:focus {
   flex-wrap: wrap;
 }
 .avatar-file {
-  display: inline-block;
+  display: inline-flex;
   cursor: pointer;
 }
 .avatar-file input[type=file] { display: none; }
-.avatar-upload button { background: none; border: none; padding: 0; cursor: pointer; }
+.avatar-upload { display: inline-flex; }
 
-/* Сетка предпочтений (2 колонки) */
-.prof-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px 18px;
+/* Ввод 6-значного кода подтверждения адреса: компактно, рядом с бейджем
+   состояния; поле прижато к правому краю (как прочие строки профиля). */
+.prof-code { margin: 10px 0 4px; }
+.prof-code .pref-row { margin: 0 0 4px; }
+.prof-code .form-actions { margin-top: 0; }
+/* Код удобно вводить с клавиатуры телефона — цифровая раскладка,
+   цифры крупным моноширинным шрифтом. */
+.prof-code input[name="code"] {
+  font-family: monospace;
+  font-size: 18px;
+  letter-spacing: 3px;
+  text-align: center;
 }
-@media (max-width: 560px) { .prof-grid { grid-template-columns: 1fr; } }
+
 
 /* Блок 18+ (read-only) */
 .prof-adult {
@@ -1454,5 +1458,3 @@ select:focus {
   margin: 4px 0 8px;
 }
 .nowrap { white-space: nowrap; }
-/* Блок «Тестовое письмо»: поле получателя + кнопка вне основной формы SMTP. */
-.mail-test-row { margin-top: 4px; }

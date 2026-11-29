@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/iAHTOH/eopds/eopds-go/internal/auth"
 	"github.com/iAHTOH/eopds/eopds-go/internal/store"
@@ -95,6 +96,37 @@ func (s *Server) profileData(r *http.Request, data map[string]any) {
 	}
 	data["DisplayName"] = strings.TrimSpace(u.DisplayName)
 	data["Email"] = email
+	// Состояние подтверждения адреса: показываем бейдж и кнопку переотправки.
+	data["EmailVerified"] = u.EmailVerifiedAt > 0
+	data["EmailVerifiedDate"] = ""
+	if u.EmailVerifiedAt > 0 {
+		data["EmailVerifiedDate"] = time.UnixMilli(u.EmailVerifiedAt).UTC().Format("2006-01-02")
+	}
+	data["EmailVerifyAvailable"] = email != "" && u.EmailVerifiedAt == 0 && s.mailReady(r.Context())
+	// Поле «Код из письма» показываем ТОЛЬКО когда код уже отправлен:
+	// есть действующий (неистёкший и неиспользованный) код-токен. До отправки
+	// письма (или после подтверждения адреса) поле не нужно — его нет.
+	data["EmailCodePending"] = false
+	if email != "" && u.EmailVerifiedAt == 0 {
+		if st := s.getStore(); st != nil {
+			if tok, err := st.ActiveEmailToken(r.Context(), u.ID, kindCodeVerify); err == nil {
+				data["EmailCodePending"] = tok.ID > 0
+			}
+		}
+	}
+	// Поля смены пароля — общий шаблон с «глазиком» (см. pw_input).
+	data["OldPasswordInput"] = pwInput{
+		ID: "prof-old-password", Name: "old_password",
+		Autocomplete: "current-password", Required: true,
+	}
+	data["NewPasswordInput"] = pwInput{
+		ID: "prof-new-password", Name: "new_password",
+		Autocomplete: "new-password", Required: true, MinLength: 8,
+	}
+	data["ConfirmPasswordInput"] = pwInput{
+		ID: "prof-confirm-password", Name: "confirm_password",
+		Autocomplete: "new-password", Required: true, MinLength: 8,
+	}
 	data["GreetName"] = u.NameForGreeting()
 	data["AllowAdult"] = u.AllowAdult
 	data["PrefLang"] = u.PrefLang
@@ -124,6 +156,13 @@ func (s *Server) handleProfileSave(w http.ResponseWriter, r *http.Request) {
 	}
 	upd := store.ProfileUpdate{UserID: u.ID}
 
+	// Текущий адрес — до сохранения: нужен, чтобы понять, изменился ли он
+	// (при смене адреса уходит письмо подтверждения).
+	oldEmail := ""
+	if u.Email != nil {
+		oldEmail = strings.TrimSpace(*u.Email)
+	}
+
 	name := strings.TrimSpace(r.PostFormValue("display_name"))
 	if rs := []rune(name); len(rs) > 100 {
 		name = string(rs[:100])
@@ -131,14 +170,15 @@ func (s *Server) handleProfileSave(w http.ResponseWriter, r *http.Request) {
 	upd.DisplayName = name
 
 	// Email меняем только если поле присутствовало в форме.
+	newEmail := oldEmail
 	if _, ok := r.PostForm["email"]; ok {
-		em := strings.TrimSpace(r.PostFormValue("email"))
-		if em != "" && !looksLikeEmail(em) {
+		newEmail = strings.TrimSpace(r.PostFormValue("email"))
+		if newEmail != "" && !looksLikeEmail(newEmail) {
 			s.flash(w, r, "profile", "err", "profile.err_email")
 			s.redirect(w, r, "/settings/profile")
 			return
 		}
-		emc := em
+		emc := newEmail
 		upd.Email = &emc
 	}
 
@@ -182,7 +222,20 @@ func (s *Server) handleProfileSave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.logEventUser(r.Context(), u, store.EventInfo, "profile.update", nil)
-	s.flash(w, r, "profile", "ok", "profile.ok_saved")
+
+	// Новый адрес требует подтверждения: отправляем письмо со ссылкой.
+	// Ошибка отправки не должна мешать сохранению профиля — письмо можно
+	// запросить повторно кнопкой в профиле.
+	verified := false
+	if s.shouldSendVerification(r, newEmail, oldEmail) {
+		s.startEmailVerification(r, u, newEmail)
+		verified = true
+	}
+	if verified {
+		s.flash(w, r, "profile", "ok", "profile.ok_saved_verify")
+	} else {
+		s.flash(w, r, "profile", "ok", "profile.ok_saved")
+	}
 	s.redirect(w, r, "/settings/profile")
 }
 

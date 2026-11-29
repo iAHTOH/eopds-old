@@ -263,7 +263,8 @@ func (s *Server) startPasswordReset(r *http.Request, email string) {
 	}
 
 	link := s.resetBaseURL(r) + "/reset/confirm?token=" + url.QueryEscape(token)
-	lang := mail.Lang(u.PrefLang)
+	// Язык письма — по языку интерфейса пользователя (см. langForMail).
+	lang := langForMail(r, u)
 	ttlText := "1 час"
 	if lang == "en" {
 		ttlText = "1 hour"

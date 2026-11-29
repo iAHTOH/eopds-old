@@ -65,6 +65,13 @@ type Store interface {
 	// SetUserAvatar устанавливает имя файла аватара ('' — удалить).
 	SetUserAvatar(ctx context.Context, id int64, avatar string) error
 
+	// SetEmailVerified помечает текущий адрес пользователя подтверждённым
+	// (ts — время подтверждения, unix ms). Привязка к адресу: если адрес
+	// успел смениться, отметка не ставится.
+	SetEmailVerified(ctx context.Context, id int64, email string, ts int64) error
+	// ClearEmailVerified сбрасывает отметку подтверждения адреса.
+	ClearEmailVerified(ctx context.Context, id int64) error
+
 	// ImportBook вставляет/обновляет книгу со связями (idempotent).
 	ImportBook(ctx context.Context, b IngestBook) (IngestResult, error)
 
@@ -127,6 +134,12 @@ type Store interface {
 	CreateEmailToken(ctx context.Context, t EmailToken) (int64, error)
 	// GetEmailToken ищет действующий токен по хешу (не истёк и не использован).
 	GetEmailToken(ctx context.Context, tokenHash, kind string) (EmailToken, error)
+	// ActiveEmailToken возвращает самый свежий действующий токен пользователя
+	// указанного вида (ErrNotFound, если нет).
+	ActiveEmailToken(ctx context.Context, userID int64, kind string) (EmailToken, error)
+	// UsedEmailToken находит уже использованный токен по хешу
+	// (ErrNotFound, если нет). Для идемпотентных повторных переходов по ссылке.
+	UsedEmailToken(ctx context.Context, tokenHash, kind string) (EmailToken, error)
 	// UseEmailToken помечает токен использованным (идемпотентно).
 	UseEmailToken(ctx context.Context, id int64) error
 	// DeleteEmailTokens удаляет все токены пользователя указанного вида.
@@ -237,6 +250,9 @@ type User struct {
 	Avatar string
 	// AllowAdult — разрешён показ книг 18+ (правит модератор/админ).
 	AllowAdult bool
+	// EmailVerifiedAt — время подтверждения адреса почты (unix ms; 0 — не подтверждён).
+	// Сбрасывается при любой смене адреса (см. UpdateProfile).
+	EmailVerifiedAt int64
 	// Предпочтения по умолчанию ('' — из запроса/сессии).
 	PrefLang     string // ru/en
 	PrefTheme    string // light/dark

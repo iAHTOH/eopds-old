@@ -161,6 +161,10 @@ func (s *Server) handleVerifyMail(w http.ResponseWriter, r *http.Request) {
 // handleTestMail отправляет тестовое письмо на указанный адрес
 // (POST /settings/mail/test). Адрес проверяется (синтаксис + MX) —
 // на заведомо недоставляемые адреса письмо не отправляется.
+//
+// Параметры соединения берутся из формы (как и у «Проверить соединение»):
+// админ может проверить письмо до сохранения настроек. Пустое поле пароля
+// означает «использовать сохранённый».
 func (s *Server) handleTestMail(w http.ResponseWriter, r *http.Request) {
 	st := s.getStore()
 	if st == nil {
@@ -173,7 +177,18 @@ func (s *Server) handleTestMail(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.log.Warn("settings: mail settings", "err", err)
 	}
-	settings := toMailSettings(prev)
+	// Параметры соединения из формы учитываются, только если админ их прислал
+	// (кнопка внутри формы SMTP). Иначе берём сохранённые настройки.
+	cand := prev
+	if strings.TrimSpace(r.PostFormValue("host")) != "" {
+		parsed, code := parseMailSettings(r, prev)
+		if code != "" {
+			s.mailFlashRedirect(w, r, "", code, to, "smtp")
+			return
+		}
+		cand = parsed
+	}
+	settings := toMailSettings(cand)
 	if !settings.Configured() {
 		s.mailFlashRedirect(w, r, "", "incomplete", to, "smtp")
 		return

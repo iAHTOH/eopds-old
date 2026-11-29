@@ -91,6 +91,94 @@ This message was sent automatically; please do not reply.`,
 	return Letter{Subject: subject, Text: text, HTML: htmlBody}
 }
 
+// VerifyEmail собирает письмо со ссылкой подтверждения адреса и (по желанию)
+// шестизначным кодом.
+// link — полный URL вида https://host/verify?token=...; ttl — срок жизни;
+// code — 6-значный код для ввода в профиле (пустая строка — не выводится).
+//
+// Код передаётся вариадическим аргументом: старые вызовы без кода
+// продолжают работать, новый сценарий передаёт код явно.
+func VerifyEmail(lang, libraryName, userName, link, ttl string, code ...string) Letter {
+	lang = Lang(lang)
+	name := strings.TrimSpace(userName)
+	if name == "" {
+		if lang == "ru" {
+			name = "читатель"
+		} else {
+			name = "reader"
+		}
+	}
+	codeStr := ""
+	if len(code) > 0 {
+		codeStr = strings.TrimSpace(code[0])
+	}
+	// Блок «или введите код» выводим только если код задан.
+	codeTextRU, codeHTMLRU := "", ""
+	codeTextEN, codeHTMLEN := "", ""
+	if codeStr != "" {
+		codeTextRU = "\n\nИли введите код в профиле (Настройки → Профиль → «Код из письма»):\n  " + codeStr
+		codeHTMLRU = "<p>Или введите код в профиле (Настройки → Профиль → «Код из письма»):</p>\n" +
+			"<p style=\"font-size:24px;font-weight:700;letter-spacing:6px;font-family:monospace\">" +
+			html.EscapeString(codeStr) + "</p>"
+		codeTextEN = "\n\nOr enter the code in your profile (Settings → Profile → \"Code from the email\"):\n  " + codeStr
+		codeHTMLEN = "<p>Or enter the code in your profile (Settings → Profile → \"Code from the email\"):</p>\n" +
+			"<p style=\"font-size:24px;font-weight:700;letter-spacing:6px;font-family:monospace\">" +
+			html.EscapeString(codeStr) + "</p>"
+	}
+
+	if lang == "ru" {
+		subject := "Подтверждение адреса — " + libraryName
+		text := fmt.Sprintf(`Здравствуйте, %s!
+
+Вы указали этот адрес в библиотеке «%s» или администратор выдал на него
+доступ. Чтобы подтвердить адрес, перейдите по ссылке:
+%s
+
+Ссылка действует %s и может быть использована один раз.%s
+
+Если вы ничего не указывали, просто проигнорируйте это письмо —
+адрес останется неподтверждённым, а доступ — без изменений.
+
+—
+Это письмо отправлено автоматически, отвечать на него не нужно.`,
+			name, libraryName, link, ttl, codeTextRU)
+		htmlBody := fmt.Sprintf(`<p>Здравствуйте, %s!</p>
+<p>Вы указали этот адрес в библиотеке «%s» или администратор выдал на него доступ.</p>
+<p><a href="%s">Подтвердить адрес</a></p>
+<p>Ссылка действует %s и может быть использована один раз.</p>
+%s
+<p>Если вы ничего не указывали, просто проигнорируйте это письмо — адрес останется неподтверждённым, а доступ — без изменений.</p>
+<hr><p style="color:#888;font-size:12px">Это письмо отправлено автоматически, отвечать на него не нужно.</p>`,
+			html.EscapeString(name), html.EscapeString(libraryName), html.EscapeString(link), html.EscapeString(ttl), codeHTMLRU)
+		return Letter{Subject: subject, Text: text, HTML: htmlBody}
+	}
+
+	subject := "Confirm your e-mail — " + libraryName
+	text := fmt.Sprintf(`Hello %s,
+
+This address was added to the library "%s" or an administrator granted access to it.
+To confirm the address, follow the link below:
+%s
+
+The link is valid for %s and can be used once.%s
+
+If this was not you, just ignore this message — the address will stay
+unconfirmed and your access will not change.
+
+—
+This message was sent automatically; please do not reply.`,
+		name, libraryName, link, ttl, codeTextEN)
+	htmlBody := fmt.Sprintf(`<p>Hello %s,</p>
+<p>This address was added to the library "%s" or an administrator granted access to it.</p>
+<p><a href="%s">Confirm the address</a></p>
+<p>The link is valid for %s and can be used once.</p>
+%s
+<p>If this was not you, just ignore this message — the address will stay unconfirmed and your access will not change.</p>
+<hr><p style="color:#888;font-size:12px">This message was sent automatically; please do not reply.</p>`,
+		html.EscapeString(name), html.EscapeString(libraryName), html.EscapeString(link), html.EscapeString(ttl), codeHTMLEN)
+	return Letter{Subject: subject, Text: text, HTML: htmlBody}
+}
+
 // Test собирает тестовое письмо для проверки настроек.
 // detail — сводка проверенного соединения (сервер, режим).
 func Test(lang, libraryName, detail string) Letter {

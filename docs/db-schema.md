@@ -110,6 +110,9 @@ Go-ядро — фактически новый проект со своим в�
 | 5 | `0005_user_profile.sql` | Профиль пользователя: `display_name`, `avatar`, `allow_adult`, `pref_lang`, `pref_theme`, `read_font`, `read_font_size` |
 | 6 | `0006_book_ratings_comments.sql` | Оценки (`book_ratings`) и отзывы (`book_comments`) к книгам |
 | 7 | `0007_downloads_unique.sql` | Уникальность `downloads(book_id, user_id)` (частичный индекс) — популярность по уникальным читателям |
+| 8 | `0008_mail_smtp.sql` | Почта SMTP (`mail_smtp`), журнал отправок (`mail_sent`), одноразовые токены (`email_tokens`) |
+| 9 | `0009_email_verified.sql` | Подтверждение адреса: `users.email_verified_at` |
+| 10 | `0010_verify_code.sql` | Вид токена `verify_email_code` — 6-значный код подтверждения (расширен CHECK на `email_tokens.kind`) |
 
 ## Сканирование и отслеживание удалений
 
@@ -279,6 +282,7 @@ PK `(book_id, series_id)`; индекс `(series_id, seq_no)`.
 | id | bigint PK | |
 | username | text UNIQUE | |
 | email | text NULL | необязательный; просим после регистрации |
+| email_verified_at | bigint NULL | unix ms подтверждения адреса (миграция 9); `NULL` — не подтверждён, сбрасывается при смене адреса |
 | password_hash | text | bcrypt/argon2 |
 | role | text | `admin` / `moderator` / `reader` (CHECK) |
 | is_root | boolean | единственный root-админ (создан при инсталляции) |

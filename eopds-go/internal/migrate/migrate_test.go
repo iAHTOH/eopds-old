@@ -67,8 +67,19 @@ func TestApplySQLite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("current version: %v", err)
 	}
-	if v != 8 {
-		t.Errorf("schema_version = %d, want 8", v)
+	if v != 10 {
+		t.Errorf("schema_version = %d, want 10", v)
+	}
+
+	// Колонка подтверждения адреса появилась в миграции 9.
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO users (username, email) VALUES ('colcheck', 'c@example.com')`); err != nil {
+		t.Fatalf("insert user: %v", err)
+	}
+	var verified any
+	if err := db.QueryRowContext(ctx,
+		`SELECT email_verified_at FROM users WHERE username = 'colcheck'`).Scan(&verified); err != nil {
+		t.Errorf("users.email_verified_at: %v", err)
 	}
 
 	// Ограничение «ровно один root».

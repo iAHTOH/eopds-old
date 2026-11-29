@@ -19,6 +19,10 @@ type ProfileUpdate struct {
 }
 
 // UpdateProfile обновляет имя, email и предпочтения пользователя.
+//
+// Смена адреса почты сбрасывает отметку подтверждения: новый адрес
+// подтверждается заново (см. SetEmailVerified). Если адрес не изменился,
+// отметка сохраняется.
 func (s *DBStore) UpdateProfile(ctx context.Context, p ProfileUpdate) error {
 	if p.UserID <= 0 {
 		return fmt.Errorf("store: update profile: bad user id")
@@ -40,17 +44,46 @@ func (s *DBStore) UpdateProfile(ctx context.Context, p ProfileUpdate) error {
 	}
 
 	var emailArg any
-	if e := strings.TrimSpace(*p.Email); e != "" {
-		emailArg = e
+	newEmail := strings.TrimSpace(*p.Email)
+	if newEmail != "" {
+		emailArg = newEmail
 	}
+	// Подтверждение сбрасывается только при фактической смене адреса.
+	// Сравнение без учёта регистра: адрес почты регистронезависим.
 	q := fmt.Sprintf(
 		"UPDATE users SET display_name = %s, email = %s, pref_lang = %s, pref_theme = %s, "+
-			"read_font = %s, read_font_size = %s WHERE id = %s",
-		s.ph(1), s.ph(2), s.ph(3), s.ph(4), s.ph(5), s.ph(6), s.ph(7))
+			"read_font = %s, read_font_size = %s, "+
+			"email_verified_at = CASE WHEN LOWER(COALESCE(email, '')) = LOWER(COALESCE(%s, '')) "+
+			"THEN email_verified_at ELSE NULL END "+
+			"WHERE id = %s",
+		s.ph(1), s.ph(2), s.ph(3), s.ph(4), s.ph(5), s.ph(6), s.ph(7), s.ph(8))
 	_, err := s.db.ExecContext(ctx, q,
-		displayName, emailArg, p.PrefLang, p.PrefTheme, p.ReadFont, p.ReadFontSize, p.UserID)
+		displayName, emailArg, p.PrefLang, p.PrefTheme, p.ReadFont, p.ReadFontSize,
+		emailArg, p.UserID)
 	if err != nil {
 		return fmt.Errorf("store: update profile: %w", err)
+	}
+	return nil
+}
+
+// SetEmailVerified помечает текущий адрес пользователя подтверждённым
+// (ts — время подтверждения, unix ms). Значение привязывается к адресу:
+// если адрес успел смениться, отметка не ставится.
+func (s *DBStore) SetEmailVerified(ctx context.Context, id int64, email string, ts int64) error {
+	q := fmt.Sprintf("UPDATE users SET email_verified_at = %s "+
+		"WHERE id = %s AND LOWER(COALESCE(email, '')) = LOWER(%s)",
+		s.ph(1), s.ph(2), s.ph(3))
+	if _, err := s.db.ExecContext(ctx, q, ts, id, strings.TrimSpace(email)); err != nil {
+		return fmt.Errorf("store: set email verified: %w", err)
+	}
+	return nil
+}
+
+// ClearEmailVerified сбрасывает отметку подтверждения (адрес изменён).
+func (s *DBStore) ClearEmailVerified(ctx context.Context, id int64) error {
+	q := fmt.Sprintf("UPDATE users SET email_verified_at = NULL WHERE id = %s", s.ph(1))
+	if _, err := s.db.ExecContext(ctx, q, id); err != nil {
+		return fmt.Errorf("store: clear email verified: %w", err)
 	}
 	return nil
 }

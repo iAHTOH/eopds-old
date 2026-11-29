@@ -88,6 +88,7 @@
 
 <h2 class="section-title" id="scan">{{T "settings.scan_dirs"}}</h2>
 <p class="muted">{{T "settings.scan_dirs_hint"}}</p>
+<section class="form-section">
 <form method="post" action="/settings/scan-dirs" class="scan-dirs">
   {{csrfField}}
   <div id="scan-dirs-list" class="scan-dirs-list">
@@ -100,36 +101,45 @@
     </div>
     {{end}}
   </div>
-  <div class="scan-dirs-actions">
+  <div class="form-actions">
     <button type="button" class="icon-btn" id="add-scan-dir" title="{{T "settings.add_dir"}}" aria-label="{{T "settings.add_dir"}}">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
     </button>
-    <button type="submit" class="btn-primary btn-inline">{{T "settings.save"}}</button>
+    <button type="submit" class="btn btn-accent">{{T "settings.save"}}</button>
   </div>
 </form>
+</section>
 
 {{if .IsAdmin}}
 <h2 class="section-title" id="run">{{T "scan.run"}}</h2>
+<p class="muted small">{{T "scan.note"}}</p>
+<section class="form-section">
 <form method="post" action="/scan/run" class="scan-run" id="scan-form">
   {{csrfField}}
-  <button type="submit" class="btn-primary btn-inline" id="scan-btn">{{T "scan.run"}}</button>
-  <label class="switch" title="{{T "scan.full"}}">
-    <input type="checkbox" name="full" value="1" id="scan-full">
-    <span class="switch-slider" aria-hidden="true"></span>
-    <span class="switch-label">{{T "scan.full"}}</span>
-  </label>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-accent" id="scan-btn">{{T "scan.run"}}</button>
+    <label class="switch" title="{{T "scan.full"}}">
+      <input type="checkbox" name="full" value="1" id="scan-full">
+      <span class="switch-slider" aria-hidden="true"></span>
+      <span class="switch-label">{{T "scan.full"}}</span>
+    </label>
+  </div>
 </form>
-<p class="muted small">{{T "scan.note"}}</p>
+</section>
 {{end}}
 
 <h2 class="section-title" id="danger">{{T "settings.danger"}}</h2>
 <p class="muted">{{T "settings.clear_library_hint"}}</p>
+<section class="form-section">
 <form method="post" action="/settings/clear-library" class="danger-zone"
       onsubmit="return confirm('{{T "settings.clear_library_confirm"}}');">
   {{csrfField}}
   <input type="hidden" name="confirm" value="yes">
-  <button type="submit" class="btn-primary btn-inline btn-danger">{{T "settings.clear_library"}}</button>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-dark-danger">{{T "settings.clear_library"}}</button>
+  </div>
 </form>
+</section>
 
 <script>
 (function(){
@@ -224,7 +234,7 @@
   {{if eq $s.SenderStatus "on"}}<span class="badge badge-admin">{{T "mail.status.on"}}</span>
   {{else if eq $s.SenderStatus "off"}}<span class="badge badge-reader">{{T "mail.status.off"}}</span>
   {{else}}<span class="badge badge-moderator">{{T "mail.status.incomplete"}}</span>{{end}}
-  {{if $s.VerifiedAt}}<span class="badge badge-reader" title="{{$s.VerifyMsg}}">✓ {{T "mail.status.verified"}}</span>
+  {{if $s.VerifiedAt}}<span class="badge badge-reader" title="{{$s.VerifyMsg}}">✓ {{T "mail.status.verified"}} {{$s.VerifiedAt}}</span>
   {{else}}<span class="badge badge-reader">{{T "mail.status.never"}}</span>{{end}}
 </div>
 
@@ -238,11 +248,7 @@
   {{if $s.VerifiedAt}}{{T "mail.verified"}} — {{end}}{{$s.VerifyMsg}}</div>{{end}}
 
 <h2 class="section-title" id="smtp">{{T "mail.group_connection"}}</h2>
-<!-- Форма обязательна для «Тестового письма» (кнопка вне основной формы
-     вызывает её через атрибут form="mail-test-form"); таким образом,
-     отправка теста — это отдельный POST /settings/mail/test. -->
-<form id="mail-test-form" method="post" action="/settings/mail/test">
-  {{csrfField}}</form>
+<section class="form-section">
 <form method="post" action="/settings/mail" autocomplete="off">
   {{csrfField}}
   <label class="row"><span>{{T "mail.host"}}</span>
@@ -258,8 +264,7 @@
   <label class="row"><span>{{T "mail.username"}}</span>
     <input name="username" value="{{$s.FormUsername}}" autocomplete="off" spellcheck="false"></label>
   <label class="row"><span>{{T "mail.password"}}</span>
-    <input id="smtp-password" name="password" type="password" value="" autocomplete="new-password"
-           placeholder="{{if $s.PasswordSet}}{{T "mail.password_set"}}{{else}}{{T "mail.password_unset"}}{{end}}"></label>
+    {{template "pw_input" $s.PasswordInput}}</label>
   <p class="muted small">{{T "mail.password_keep"}} {{T "mail.password_clear"}}</p>
 
   <h2 class="section-title">{{T "mail.group_sender"}}</h2>
@@ -277,39 +282,34 @@
            placeholder="https://library.example.com"></label>
   <p class="muted small">{{T "mail.public_url_hint"}}</p>
 
-  <label class="switch" style="margin:14px 0 4px">
+  <h2 class="section-title">{{T "mail.group_test"}}</h2>
+  <!-- Переключатель включения отправки — как «Полный скан» в разделе
+       «Сканирование» (общий класс .switch). -->
+  <label class="switch">
     <input type="checkbox" name="enabled" value="1" {{if $s.FormEnabled}}checked{{end}}>
     <span class="switch-slider" aria-hidden="true"></span>
     <span class="switch-label">{{T "mail.enabled"}}</span>
   </label>
   <p class="muted small">{{T "mail.enabled_hint"}}</p>
 
-  <div class="scan-dirs-actions">
-    <button type="submit" class="btn-primary btn-inline">{{T "mail.save"}}</button>
-    {{if $s.UpdatedAt}}<span class="muted small">{{T "mail.updated"}}</span>{{end}}
+  <!-- Получатель тестового письма (пусто — возьмётся адрес отправителя). -->
+  <label class="row"><span>{{T "mail.test_to"}}</span>
+    <input name="to" type="text" value="{{.TestTo}}" spellcheck="false"
+           placeholder="address@example.com"></label>
+  <p class="muted small">{{T "mail.verify_hint"}}</p>
+
+  <!-- Все кнопки — внутри формы SMTP: браузер отправляет поля текущей формы,
+       если у кнопки нет атрибута form="…". formaction задаёт свой обработчик. -->
+  <div class="form-actions">
+    <button type="submit" class="btn btn-accent">{{T "mail.save"}}</button>
+    <button type="submit" class="btn"
+            formaction="/settings/mail/verify" formmethod="post">{{T "mail.verify"}}</button>
+    <button type="submit" class="btn"
+            formaction="/settings/mail/test" formmethod="post">{{T "mail.test"}}</button>
+    {{if $s.UpdatedAt}}<span class="muted small">{{T "mail.updated"}} {{$s.UpdatedAt}}</span>{{end}}
   </div>
 </form>
-
-<h2 class="section-title">{{T "mail.group_test"}}</h2>
-<p class="muted small">{{T "mail.verify_hint"}}</p>
-<!-- «Проверить соединение» — кнопка внутри формы SMTP: вместе с ней браузер
-     отправляет все поля формы. Отдельная форма их не получает, из-за чего
-     проверка раньше падала с ошибкой «Укажите хост». -->
-<div class="scan-dirs-actions">
-  <button type="submit" class="btn-primary btn-inline"
-          formaction="/settings/mail/verify" formmethod="post">{{T "mail.verify"}}</button>
-</div>
-<!-- Тестовое письмо: кнопка вне формы SMTP и через form="mail-test-form"
-     отправляет только получателя (адрес вводится явно). -->
-<div class="mail-test-row">
-  <label class="row"><span>{{T "mail.test_to"}}</span>
-    <input form="mail-test-form" name="to" type="text" value="{{.TestTo}}"
-           spellcheck="false" required></label>
-  <div class="scan-dirs-actions">
-    <button type="submit" class="btn-primary btn-inline" form="mail-test-form"
-            formaction="/settings/mail/test" formmethod="post">{{T "mail.test"}}</button>
-  </div>
-</div>
+</section>
 
 <h2 class="section-title" id="log">{{T "mail.group_log"}}</h2>
 <p class="muted small">{{T "mail.log_hint"}}</p>
@@ -333,11 +333,16 @@
 </table>
 {{else}}<p class="muted">{{T "mail.log_empty"}}</p>{{end}}
 
+<section class="form-section">
 <form method="post" action="/settings/mail/clear" class="danger-zone"
       onsubmit="return confirm('{{T "mail.clear_log_confirm"}}');">
   {{csrfField}}
-  <button type="submit" class="btn-primary btn-inline btn-danger">{{T "mail.clear_log"}}</button>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-dark-danger">{{T "mail.clear_log"}}</button>
+  </div>
 </form>
+</section>
+{{template "pw_toggle_script"}}
 {{end}}
 
 {{define "settings_stub"}}

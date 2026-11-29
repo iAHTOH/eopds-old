@@ -75,6 +75,7 @@ func New(cfg config.Config, log *slog.Logger) (*Server, error) {
 		"login":           "templates/login.html",
 		"reset":           "templates/reset.html",
 		"reset_confirm":   "templates/reset_confirm.html",
+		"verify":          "templates/verify.html",
 		"portal":          "templates/portal.html",
 		"library_home":    "templates/library_home.html",
 	}
@@ -136,6 +137,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /reset", s.publicForm(s.handleResetSubmit))
 	mux.HandleFunc("GET /reset/confirm", s.handleResetConfirm)
 	mux.HandleFunc("POST /reset/confirm", s.publicForm(s.handleResetConfirm))
+	// Подтверждение адреса почты: переход по ссылке из письма (без входа —
+	// ссылка может быть открыта на другом устройстве/в другом браузере).
+	mux.HandleFunc("GET /verify", s.handleVerifyConfirm)
 	mux.HandleFunc("GET /dashboard", s.requireAuth(s.handleDashboard))
 	mux.HandleFunc("GET /dashboard/popular", s.requireAuth(s.handleDashboardPopular))
 	mux.HandleFunc("GET /dashboard/events/download", s.requireAuth(s.handleEventsDownload))
@@ -189,6 +193,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /settings/profile/password", s.requireAuth(s.handlePasswordChange))
 	mux.HandleFunc("POST /settings/profile/avatar", s.requireAuth(s.handleAvatarUpload))
 	mux.HandleFunc("POST /settings/profile/logout-others", s.requireAuth(s.handleLogoutOthers))
+	mux.HandleFunc("POST /settings/profile/verify", s.requireAuth(s.handleResendVerification))
+	// Подтверждение адреса 6-значным кодом из письма (вводится в профиле).
+	mux.HandleFunc("POST /settings/profile/verify/code", s.requireAuth(s.handleVerifyCode))
 	mux.HandleFunc("GET /settings/avatar", s.requireAuth(s.handleAvatarServe))
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /api/health", s.handleHealth)

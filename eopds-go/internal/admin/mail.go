@@ -16,13 +16,15 @@ import (
 // Очереди в БД нет: каждое письмо пишется в mail_sent со статусом queued и
 // затем обновляется до sent/error. После перезапуска процесса записи в
 // статусе queued остаются как след незавершённой отправки — ретраи не делаются
-// (для наших сценариев — сброс пароля и тесты — это безопасно).
+// (для наших сценариев — сброс пароля и подтверждение адреса — это безопасно).
 type mailService struct {
 	srv *Server
 	mu  sync.RWMutex
 	snd mail.Sender
 	// timeout — предельное время одной отправки.
 	timeout time.Duration
+	// limiters — лениво создаваемые лимитеры по ключам (см. limiterFor).
+	limiters map[string]*rateLimiter
 }
 
 // newMailService создаёт сервис отправки с реальным SMTP-клиентом.
@@ -68,6 +70,25 @@ func toMailSettings(s store.MailSettings) mail.Settings {
 		VerifiedAt: s.VerifiedAt,
 		VerifyMsg:  s.VerifyMsg,
 	}
+}
+
+// limiterFor возвращает лимитер для указанного ключа, создавая его при первом
+// обращении. Используется для сценариев, где лимитер заводится на получателя
+// или на IP (подтверждение адреса: «не более N попыток на X»).
+// Ленивое создание упрощает разбор сервера: новый лимитер не требует правок
+// конструктора и тестовых хелперов.
+func (m *mailService) limiterFor(key string, limit int, window time.Duration) *rateLimiter {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.limiters == nil {
+		m.limiters = make(map[string]*rateLimiter)
+	}
+	l, ok := m.limiters[key]
+	if !ok {
+		l = newRateLimiter(limit, window)
+		m.limiters[key] = l
+	}
+	return l
 }
 
 // sendAsync отправляет письмо в фоне и пишет журнал.

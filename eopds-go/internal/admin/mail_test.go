@@ -245,11 +245,25 @@ func TestMailSectionRenders(t *testing.T) {
 	}
 	body := w.Body.String()
 	for _, want := range []string{`name="host"`, `name="from_addr"`, `action="/settings/mail"`,
-		`formaction="/settings/mail/verify"`, `action="/settings/mail/test"`,
+		`formaction="/settings/mail/verify"`, `formaction="/settings/mail/test"`,
 		`action="/settings/mail/clear"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("страница «Почта» не содержит %q", want)
 		}
+	}
+	// Регрессия: кнопки «Проверить соединение» и «Отправить тестовое письмо»
+	// должны стоять внутри формы SMTP (перед её </form>), иначе браузер молча
+	// ничего не отправляет — пользователь видит «ничего не происходит».
+	// Проверяем порядок: конец формы /settings/mail идёт после обеих кнопок.
+	formEnd := strings.LastIndex(body, "</form>")
+	verifyBtn := strings.Index(body, `formaction="/settings/mail/verify"`)
+	testBtn := strings.Index(body, `formaction="/settings/mail/test"`)
+	if formEnd < 0 || verifyBtn < 0 || testBtn < 0 {
+		t.Fatalf("не найдены форма или кнопки проверки (formEnd=%d, verify=%d, test=%d)",
+			formEnd, verifyBtn, testBtn)
+	}
+	if formEnd < verifyBtn || formEnd < testBtn {
+		t.Error("кнопки проверки вне формы: type=submit без формы ничего не отправляет")
 	}
 	// Регрессия: «Проверить соединение» отдельной формой отправляла пустой хост
 	// (поля формы SMTP в чужую форму не попадают) — пользователь видел

@@ -50,6 +50,21 @@ type mailView struct {
 	// FormPublicURL — что показывать в поле формы.
 	PublicURL     string
 	FormPublicURL string
+
+	// PasswordInput — параметры поля пароля для общего шаблона pw_input
+	// (кнопка «глазик» показа/скрытия).
+	PasswordInput pwInput
+}
+
+// pwInput — параметры поля пароля с кнопкой показа/скрытия (шаблон pw_input).
+type pwInput struct {
+	ID           string
+	Name         string
+	Placeholder  string
+	Value        string
+	Autocomplete string
+	Required     bool
+	MinLength    int
 }
 
 // mailSentView — строка журнала отправок.
@@ -85,6 +100,15 @@ func (s *Server) mailData(r *http.Request, data map[string]any, st store.Store) 
 	v.FormHost, v.FormPort, v.FormSecurity = v.Host, v.Port, v.Security
 	v.FormUsername, v.FormFromAddr, v.FormFromName, v.FormReplyTo = v.Username, v.FromAddr, v.FromName, v.ReplyTo
 	v.FormEnabled = v.Enabled
+	// Поле пароля: пустое значение (пусто = «не менять»), подсказка о состоянии.
+	phKey := "mail.password_unset"
+	if v.PasswordSet {
+		phKey = "mail.password_set"
+	}
+	v.PasswordInput = pwInput{
+		ID: "smtp-password", Name: "password",
+		Placeholder: s.i18n.Translator(resolveLang(r))(phKey), Autocomplete: "new-password",
+	}
 	// Публичный адрес портала — отдельная настройка (settings), но
 	// редактируется в этой же форме, чтобы администратор видел, что от него
 	// зависят ссылки в письмах.

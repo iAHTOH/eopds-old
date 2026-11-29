@@ -26,22 +26,22 @@
     </header>
     <div class="popular-cols">
       <section class="popular-col">
-        <h5><a class="footer-link" href="/dashboard/popular?by=downloads">{{T "dash.popular_by_downloads"}}</a></h5>
+        <span class="foot-title"><a class="footer-link" href="/dashboard/popular?by=downloads">{{T "dash.popular_by_downloads"}}</a></span>
         <div class="shelf-grid">
           {{range .PopularDownloads}}
           <a href="/library/book/{{.ID}}" class="shelf-item" title="{{.Title}}">
-            <img src="/library/book/{{.ID}}/cover" alt="" width="64" loading="lazy" onerror="this.onerror=null;this.src='/static/img/eopds_nocover.webp'">
+            <img src="/library/book/{{.ID}}/cover" alt="" width="64" height="88" loading="lazy" onerror="this.onerror=null;this.src='/static/img/eopds_nocover.webp'">
             <span>{{.Title}}</span>
           </a>
           {{else}}<p class="muted">{{T "lib.empty"}}</p>{{end}}
         </div>
       </section>
       <section class="popular-col">
-        <h5><a class="footer-link" href="/dashboard/popular?by=rating">{{T "dash.popular_by_rating"}}</a></h5>
+        <span class="foot-title"><a class="footer-link" href="/dashboard/popular?by=rating">{{T "dash.popular_by_rating"}}</a></span>
         <div class="shelf-grid">
           {{range .PopularRating}}
           <a href="/library/book/{{.ID}}" class="shelf-item" title="{{.Title}}">
-            <img src="/library/book/{{.ID}}/cover" alt="" width="64" loading="lazy" onerror="this.onerror=null;this.src='/static/img/eopds_nocover.webp'">
+            <img src="/library/book/{{.ID}}/cover" alt="" width="64" height="88" loading="lazy" onerror="this.onerror=null;this.src='/static/img/eopds_nocover.webp'">
             <span>{{.Title}}</span>
           </a>
           {{else}}<p class="muted">{{T "lib.empty"}}</p>{{end}}

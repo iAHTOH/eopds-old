@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/iAHTOH/eopds/eopds-go/internal/config"
+	"github.com/iAHTOH/eopds/eopds-go/internal/mail"
 	"github.com/iAHTOH/eopds/eopds-go/internal/store"
 	"github.com/iAHTOH/eopds/eopds-go/internal/version"
 )
@@ -211,4 +212,27 @@ func resolveLangFor(r *http.Request, u *store.User) string {
 		return u.PrefLang
 	}
 	return resolveLang(r)
+}
+
+// langForMail — язык письма для пользователя: выбирается по его языку
+// интерфейса. Если явного предпочтения нет и нет языка запроса/браузера,
+// используется письмо-язык по умолчанию (mail.Lang("") = "en").
+//
+// Приоритет: pref_lang пользователя > ?lang= > cookie lang > Accept-Language.
+// Так письмо приходит на том же языке, что и интерфейс, в котором
+// пользователь его запросил; пустой pref_lang не отменяет выбор интерфейса.
+func langForMail(r *http.Request, u *store.User) string {
+	if u != nil && isUILang(u.PrefLang) {
+		return mail.Lang(u.PrefLang)
+	}
+	if r != nil {
+		if l := r.URL.Query().Get("lang"); isUILang(l) {
+			return mail.Lang(l)
+		}
+		if c, err := r.Cookie("lang"); err == nil && c.Value != "" {
+			return mail.Lang(c.Value)
+		}
+		return mail.Lang(resolveLang(r))
+	}
+	return mail.Lang("")
 }

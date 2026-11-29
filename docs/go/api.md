@@ -53,6 +53,7 @@ read-only эндпоинты доступны без неё.
 | POST | `/reset` | `email=<адрес>`; всегда `303` на `/reset?sent=1` (не раскрывает наличие адреса) |
 | GET | `/reset/confirm?token=...` | форма нового пароля; неверный/просроченный/использованный токен → `400` |
 | POST | `/reset/confirm` | `token`, `password`, `password2` (мин. 8 символов); успех → `303` на `/login?reset=1` |
+| GET | `/verify?token=...` | подтверждение адреса почты по ссылке из письма, без входа; `200` — подтверждён (`verify.done`/`verify.already`), `400` — ссылка недействительна (`verify.bad_token`) или адрес сменён (`verify.email_changed`). См. [mail.md](mail.md#подтверждение-адреса-e-mail) |
 | GET | `/dashboard` | дашборд; блок «Сообщения системы» — для admin/root и moderator ([system-events.md](system-events.md)) |
 | GET | `/dashboard/popular` | «Популярные книги»: по скачиваниям/рейтингу, постранично, с сортировкой (`?by=downloads\|rating&page=&sort=desc\|asc`) — для авторизованных |
 | GET | `/dashboard/events/download` | скачать журнал сообщений системы (`.log`, до `events.max_rows` строк); admin/root, moderator |

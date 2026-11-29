@@ -209,9 +209,9 @@
 {{define "site_footer"}}
 <footer class="site-footer">
   <div class="footer-grid">
-    {{/* Верхняя строка: Случайная книга (полная карточка) */}}
-    <section class="footer-row footer-random">
-      <h5>{{T "footer.random_book"}}</h5>
+    {{/* Верхняя строка: Случайная книга — полная карточка. */}}
+    <section class="foot-card footer-random">
+      <span class="foot-title">{{T "footer.random_book"}}</span>
       {{with .RandomBook}}
       <div class="random-card">
         <a href="/library/book/{{.ID}}" class="random-cover">
@@ -227,26 +227,29 @@
       {{else}}<p class="muted">{{T "lib.empty"}}</p>{{end}}
     </section>
 
-    {{/* Нижняя строка: слева — полка (3 книги), справа — статистика */}}
+    {{/* Нижняя строка: слева — новые поступления, справа — книжная полка.
+         Оба блока — карточки .foot-card, книги в едином ряду .shelf-item. */}}
     <div class="footer-bottom">
-      <section class="footer-shelf">
-        <h5><a href="/library/new" class="footer-link">{{T "footer.new_arrivals"}}</a></h5>
+      <section class="foot-card">
+        <span class="foot-title"><a href="/library/new" class="footer-link">{{T "footer.new_arrivals"}}</a></span>
+        {{if .NewBooks}}
         <div class="shelf-grid">
           {{range .NewBooks}}
           <a href="/library/book/{{.ID}}" class="shelf-item" title="{{.Title}}">
-            <img src="/library/book/{{.ID}}/cover" alt="" width="64" loading="lazy" onerror="this.onerror=null;this.src='/static/img/eopds_nocover.webp'">
+            <img src="/library/book/{{.ID}}/cover" alt="" width="64" height="88" loading="lazy" onerror="this.onerror=null;this.src='/static/img/eopds_nocover.webp'">
             <span>{{.Title}}</span>
           </a>
           {{end}}
         </div>
+        {{else}}<p class="muted">{{T "lib.empty"}}</p>{{end}}
       </section>
-      <section class="footer-stats footer-shelf">
-        <h5><a href="/library/shelf" class="footer-link">{{T "footer.shelf"}}</a></h5>
+      <section class="foot-card">
+        <span class="foot-title"><a href="/library/shelf" class="footer-link">{{T "footer.shelf"}}</a></span>
         {{if .ShelfBooks}}
         <div class="shelf-grid">
           {{range .ShelfBooks}}
           <a href="/library/book/{{.ID}}" class="shelf-item" title="{{.Title}}">
-            <img src="/library/book/{{.ID}}/cover" alt="" width="64" loading="lazy" onerror="this.onerror=null;this.src='/static/img/eopds_nocover.webp'">
+            <img src="/library/book/{{.ID}}/cover" alt="" width="64" height="88" loading="lazy" onerror="this.onerror=null;this.src='/static/img/eopds_nocover.webp'">
             <span>{{.Title}}</span>
           </a>
           {{end}}

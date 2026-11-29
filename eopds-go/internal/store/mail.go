@@ -241,6 +241,47 @@ func (s *DBStore) GetEmailToken(ctx context.Context, tokenHash, kind string) (Em
 	return t, nil
 }
 
+// ActiveEmailToken возвращает самый свежий действующий (не истёкший и не
+// использованный) токен пользователя указанного вида; ErrNotFound — если нет.
+// Нужен, чтобы не дублировать письма: пока ссылка работает, повторная
+// отправка не требуется.
+func (s *DBStore) ActiveEmailToken(ctx context.Context, userID int64, kind string) (EmailToken, error) {
+	now := time.Now().UTC().UnixMilli()
+	q := fmt.Sprintf("SELECT id, user_id, email, kind, token_hash, ts, expires_at, used_at "+
+		"FROM email_tokens WHERE user_id = %s AND kind = %s AND used_at = 0 "+
+		"AND expires_at > %s ORDER BY ts DESC, id DESC LIMIT 1",
+		s.ph(1), s.ph(2), s.ph(3))
+	var t EmailToken
+	err := s.db.QueryRowContext(ctx, q, userID, kind, now).Scan(&t.ID, &t.UserID, &t.Email,
+		&t.Kind, &t.TokenHash, &t.TS, &t.ExpiresAt, &t.UsedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return EmailToken{}, ErrNotFound
+	}
+	if err != nil {
+		return EmailToken{}, fmt.Errorf("store: active email token: %w", err)
+	}
+	return t, nil
+}
+
+// UsedEmailToken находит уже использованный токен по хешу (used_at <> 0).
+// Нужен для идемпотентных переходов: повторное открытие ссылки не должно
+// давать ошибку, если действие уже выполнено. ErrNotFound — если нет.
+func (s *DBStore) UsedEmailToken(ctx context.Context, tokenHash, kind string) (EmailToken, error) {
+	q := fmt.Sprintf("SELECT id, user_id, email, kind, token_hash, ts, expires_at, used_at "+
+		"FROM email_tokens WHERE token_hash = %s AND kind = %s AND used_at <> 0 LIMIT 1",
+		s.ph(1), s.ph(2))
+	var t EmailToken
+	err := s.db.QueryRowContext(ctx, q, tokenHash, kind).Scan(&t.ID, &t.UserID, &t.Email,
+		&t.Kind, &t.TokenHash, &t.TS, &t.ExpiresAt, &t.UsedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return EmailToken{}, ErrNotFound
+	}
+	if err != nil {
+		return EmailToken{}, fmt.Errorf("store: used email token: %w", err)
+	}
+	return t, nil
+}
+
 // UseEmailToken помечает токен использованным.
 func (s *DBStore) UseEmailToken(ctx context.Context, id int64) error {
 	q := fmt.Sprintf("UPDATE email_tokens SET used_at = %s WHERE id = %s AND used_at = 0",

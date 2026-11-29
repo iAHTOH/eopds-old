@@ -97,6 +97,23 @@ func TestLetters(t *testing.T) {
 		if tl.Subject == "" || !strings.Contains(tl.Text, "smtp.example.com:587") {
 			t.Fatalf("%s: bad test letter", lang)
 		}
+		vl := VerifyEmail(lang, "Библиотека", "Иван", "https://lib/verify?token=V", "1 час")
+		if vl.Subject == "" || vl.Text == "" || vl.HTML == "" {
+			t.Fatalf("%s: empty verify letter parts", lang)
+		}
+		if !strings.Contains(vl.Text, "https://lib/verify?token=V") ||
+			!strings.Contains(vl.HTML, "token=V") {
+			t.Fatalf("%s: verify link missing", lang)
+		}
+		// Переданный код попадает и в текстовую, и в HTML-часть.
+		vlc := VerifyEmail(lang, "Библиотека", "Иван", "https://lib/verify?token=V", "1 час", "123456")
+		if !strings.Contains(vlc.Text, "123456") || !strings.Contains(vlc.HTML, "123456") {
+			t.Fatalf("%s: verification code missing", lang)
+		}
+		// Без кода блок с кодом не выводится.
+		if strings.Contains(vl.Text, "Код из письма") && lang == "ru" {
+			t.Fatalf("%s: code block should be absent without code", lang)
+		}
 	}
 	// HTML-экранирование имени пользователя и ссылки.
 	l := PasswordReset("ru", "Библ", "<script>", "https://x/?a=1&b=2", "1 час")
