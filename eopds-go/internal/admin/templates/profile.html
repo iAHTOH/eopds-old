@@ -43,7 +43,7 @@
 
     {{/* Основные данные */}}
     <h2 class="section-title" id="main">{{T "profile.section_main"}}</h2>
-    <form method="post" action="/settings/profile" autocomplete="off">
+    <form method="post" action="/settings/profile" autocomplete="off" id="prefs-form">
   {{csrfField}}
       <label class="row"><span>{{T "profile.display_name"}}</span>
         <input name="display_name" value="{{.DisplayName}}" maxlength="100" placeholder="{{T "profile.display_name_ph"}}"></label>
@@ -117,6 +117,15 @@
       </label>
       <label class="row pref-row"><span>{{T "profile.read_font_size"}}</span>
         <input type="number" name="read_font_size" min="50" max="300" step="10" value="{{.ReadFontSize}}" placeholder="100"></label>
+      <h2 class="section-title" id="notify">{{T "profile.section_notify"}}</h2>
+      {{/* Подписки на письма. Отправляются отдельной формой на каждой
+           странице: здесь — на новой странице, на странице профиля НЕ
+           отправляются (сервер только сохраняет состояние). */}}
+      <label class="row"><span>{{T "profile.notify_new_books"}}</span>
+        <input type="checkbox" form="prefs-form" name="notify_new_books" value="1"
+               {{if .NotifyNewBooks}}checked{{end}}></label>
+      <p class="muted small">{{T "profile.notify_new_books_hint"}}</p>
+
       <div class="form-actions">
         <button type="submit" class="btn btn-accent">{{T "profile.save"}}</button>
       </div>

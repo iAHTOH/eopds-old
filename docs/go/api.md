@@ -135,16 +135,17 @@ read-only эндпоинты доступны без неё.
 ```json
 {
   "status": "ok",
-  "version": "0.47.0",
+  "version": "0.67.3",
   "commit": "abc1234",
   "built_at": "2026-01-16T10:00:00Z",
-  "schema_version": 3,
+  "schema_version": 11,
   "db": "postgres"
 }
 ```
 
-`status`: `ok` | `degraded` | `error`.
-`degraded` — например, несовпадение `schema_version`.
+`status`: `ok` (сервис и БД доступны) | `no-db` (хранилище не открыто) |
+`error` (ошибка соединения с БД). `schema_version` — фактическая версия схемы
+в БД (при ошибке чтения — `0`).
 
 ## `GET /api/version`
 
@@ -152,7 +153,7 @@ read-only эндпоинты доступны без неё.
 
 ```json
 {
-  "version": "0.47.0",
+  "version": "0.67.3",
   "commit": "abc1234",
   "built_at": "2026-01-16T10:00:00Z",
   "go": "go1.23.4"

@@ -78,6 +78,8 @@ func New(cfg config.Config, log *slog.Logger) (*Server, error) {
 		"verify":          "templates/verify.html",
 		"portal":          "templates/portal.html",
 		"library_home":    "templates/library_home.html",
+		"messages":        "templates/messages.html",
+		"message_thread":  "templates/message_thread.html",
 	}
 	// csrfFuncs — заглушки CSRF-функций на этапе разбора шаблонов: без них
 	// ParseFS падает ещё до рендера. Настоящие токены подставляются в render
@@ -177,6 +179,16 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /opds/series", s.requireAuthOPDS(s.handleOPDSSeries))
 	mux.HandleFunc("GET /opds/genres", s.requireAuthOPDS(s.handleOPDSGenres))
 	mux.HandleFunc("GET /library/shelf", s.requireAuth(s.handleLibraryShelf))
+	// Личные сообщения: только для авторизованных. Опрос новых сообщений
+	// (/messages/{id}/poll) отдаёт JSON для «живого» обновления страницы.
+	mux.HandleFunc("GET /messages", s.requireAuth(s.handleMessagesList))
+	mux.HandleFunc("POST /messages/new", s.requireAuth(s.handleMessageNew))
+	mux.HandleFunc("GET /messages/{id}", s.requireAuth(s.handleMessageThread))
+	mux.HandleFunc("GET /messages/{id}/poll", s.requireAuth(s.handleMessagePoll))
+	mux.HandleFunc("POST /messages/{id}/send", s.requireAuth(s.handleMessageSend))
+	mux.HandleFunc("POST /messages/{id}/read", s.requireAuth(s.handleMessageRead))
+	mux.HandleFunc("POST /messages/{id}/hide", s.requireAuth(s.handleMessageHide))
+	mux.HandleFunc("POST /messages/{id}/mute", s.requireAuth(s.handleMessageMute))
 	mux.HandleFunc("POST /library/shelf/{id}/remove", s.requireAuth(s.handleShelfRemove))
 	mux.HandleFunc("POST /scan/run", s.requireAuth(s.requireRole("admin", s.handleScanRun)))
 	mux.HandleFunc("GET /scan/status", s.requireAuth(s.handleScanStatus))
@@ -302,6 +314,19 @@ func (s *Server) baseData(r *http.Request) map[string]any {
 		"Langs":      s.i18n.Languages(),
 		"FooterText": "Жизнь должна быть наполнена книгами, которые наполнены жизнью.",
 		"Nav":        "",
+	}
+	// Бейдж непрочитанных ЛС в шапке: считаем на каждой странице (короткий
+	// запрос по индексу). Число > 99 показываем как «99+».
+	if user != nil {
+		if st := s.getStore(); st != nil {
+			if n, err := st.DMUnreadCount(r.Context(), user.ID); err == nil && n > 0 {
+				if n > 99 {
+					data["DMUnreadBadge"] = "99+"
+				} else {
+					data["DMUnreadBadge"] = strconv.FormatInt(n, 10)
+				}
+			}
+		}
 	}
 	// Данные футера/статистики (только если БД доступна).
 	if st := s.getStore(); st != nil {

@@ -140,6 +140,13 @@ func (s *Server) profileData(r *http.Request, data map[string]any) {
 	data["HasAvatar"] = u.Avatar != ""
 	data["AvatarURL"] = avatarURL(u)
 	data["Initial"] = greetingInitial(u.NameForGreeting())
+	// Подписка на письма о новых поступлениях (идёт вместе с предпочтениями).
+	data["NotifyNewBooks"] = false
+	if st := s.getStore(); st != nil {
+		if subs, err := st.GetSubscriptions(r.Context(), u.ID); err == nil {
+			data["NotifyNewBooks"] = subs[store.SubscriptionNewBooks]
+		}
+	}
 }
 
 // handleProfileSave сохраняет имя, email и предпочтения (POST /settings/profile).
@@ -211,6 +218,14 @@ func (s *Server) handleProfileSave(w http.ResponseWriter, r *http.Request) {
 		s.flash(w, r, "profile", "err", "profile.err_save")
 		s.redirect(w, r, "/settings/profile")
 		return
+	}
+
+	// Подписка на новые поступления: присылается вместе с предпочтениями.
+	// Ошибка сохранения подписки не отменяет сохранение профиля, но
+	// сообщается в лог — администратору видно, что подписка могла не встать.
+	notifyNewBooks := r.PostFormValue("notify_new_books") == "1"
+	if err := st.SetSubscription(r.Context(), u.ID, store.SubscriptionNewBooks, notifyNewBooks); err != nil {
+		s.log.Warn("profile: subscription", "err", err)
 	}
 
 	// Мгновенно применяем выбранные язык/тему.

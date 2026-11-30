@@ -113,6 +113,7 @@ Go-ядро — фактически новый проект со своим в�
 | 8 | `0008_mail_smtp.sql` | Почта SMTP (`mail_smtp`), журнал отправок (`mail_sent`), одноразовые токены (`email_tokens`) |
 | 9 | `0009_email_verified.sql` | Подтверждение адреса: `users.email_verified_at` |
 | 10 | `0010_verify_code.sql` | Вид токена `verify_email_code` — 6-значный код подтверждения (расширен CHECK на `email_tokens.kind`) |
+| 11 | `0011_dm_subscriptions.sql` | Личные сообщения (`dm_conversations`, `dm_participants`, `dm_messages`, `dm_notifications`) и подписки на уведомления (`user_subscriptions`) |
 
 ## Сканирование и отслеживание удалений
 

@@ -1,7 +1,7 @@
 # Точка останова / шпаргалка (2026-11-29)
 
 Срез состояния проекта для быстрого возврата контекста в новом чате.
-Ветка — `dev`, версия — **0.67.2**, `schema_version` = **10**.
+Ветка — `dev`, версия — **0.67.3**, `schema_version` = **11**.
 
 > Прочитай этот файл + [../README.md](../README.md) — этого достаточно, чтобы
 > приступить к работе. Детали — на страницах `docs/go/*.md`.
@@ -77,6 +77,10 @@
   профиле только по факту отправки письма.
 - v0.67.2: после любого подтверждения гасятся оба токена (ссылка + код);
   `TestEmailVerificationByCode` проверяет, что ссылка после кода → `400`.
+- v0.67.3: **личные сообщения** (`/messages*`) и подписки на уведомления
+  (миграция `0011_dm_subscriptions.sql`, схема 11). Бейдж непрочитанных,
+  «живой» опрос `/messages/{id}/poll`, письма о ЛС с задержкой 3 мин (одно на
+  диалог), сводка новинок по подписке. См. [messages.md](messages.md).
 
 ## Решения пользователя (не забывать)
 
@@ -93,7 +97,7 @@
 - Версия — SemVer, источник `VERSION` → ldflags `internal/version`.
   Схема меняется → новая миграция (pg+sqlite) + `schema_version` +1.
 - Перед коммитом: `gofmt -l`, `go build ./...`, `go test -count=1 ./...`.
-- Письма отправляются async; при расхождении `schema_version` `/api/health` = `degraded`.
+- Письма отправляются async; `/api/health` отдаёт фактический `schema_version` (миграция применяется при старте, ручной шаг не нужен).
 
 ## Быстрый старт (локально)
 
@@ -106,40 +110,31 @@ docker compose -f docker-compose.go.yml exec db-go sh -c 'psql -U "$POSTGRES_USE
 Тестовые учётки: `admin/password123` (root), `moderator/moderator123`,
 `reader/reader123`.
 
-## Текущая задача — личные сообщения (ЛС)
+## Личные сообщения (v0.67.3) — сделано
 
-> Запрос пользователя (2026-11-29): «внедрить систему личных сообщений на портал».
-> Ниже — предварительная фиксация замысла; ещё **не реализовано и не
-> спроектировано окончательно**. При старте задачи согласовать требования и
-> дописать план сюда.
+Запрос пользователя (2026-11-29): «внедрить систему личных сообщений на портал».
+Реализовано в v0.67.3, подробности — [messages.md](messages.md).
 
-Что уже есть под ЛС:
-- Пользователи/роли/сессии, `currentUser(r)`, `baseData` (шапка с меню аккаунта
-  `chrome.html`), `render`, `flash`/`takeFlash`, CSRF, i18n.
-- Журнал событий `system_events` (можно логировать `dm.*`).
-
-Открытые вопросы (согласовать до кода):
-1. **Область**: 1-на-1 (личка) и/или группы? Только переписка или ещё уведомления?
-2. **Доставка реального времени**: polling (просто, stdlib-дружелюбно) или SSE/WebSocket?
-3. **Права**: писать всем или только «друзьям»/по заявке? Модерация/жалобы?
-4. **Приватность**: видит ли админ содержимое? «Удалить у себя» для обеих сторон?
-5. **Уведомления**: бейдж непрочитанных в шапке; письмо на e-mail при оффлайне? (есть SMTP)
-6. **Где UI**: пункт меню «Сообщения» (`/messages`), страница диалога, кнопка «Написать» в профиле.
-
-Черновик схемы (миграция 0011, pg + sqlite):
-- `dm_conversations(id, created_at, last_message_at)` — диалог 1-на-1.
-- `dm_participants(conversation_id, user_id, last_read_at, PRIMARY KEY(conversation_id, user_id))`.
-- `dm_messages(id, conversation_id, sender_id, body TEXT, created_at, edited_at, deleted_at)`.
-- Непрочитанные: `last_read_at` участника vs `max(created_at)` сообщений.
-- Индексы: `(conversation_id, created_at)`, `(user_id)`.
-
-Черновик маршрутов:
-- `GET /messages` — список диалогов + превью.
-- `GET /messages/{id}` — диалог (polling `?after=` для новых).
-- `POST /messages/{id}` — отправить (CSRF).
-- `POST /messages/{id}/read` — отметить прочитанным.
-- `GET /messages/unread` — JSON-счётчик для бейджа в шапке.
-- События журнала: `dm.send`, `dm.read`, `dm.conversation_new` (+ переводы `ev.dm.*`).
+- **Модель**: `dm_conversations` (+`kind` direct/group — группа зарезервирована),
+  `dm_participants` (`last_read_at`, `hidden_at`, `mute_email`),
+  `dm_messages` (soft delete), `dm_notifications` (очередь писем),
+  `user_subscriptions` (подписка `new_books`).
+- **UI** (`internal/admin/messages.go`, шаблоны `messages.html`,
+  `message_thread.html`): `/messages`, `/messages/new`, `/messages/{id}`,
+  `/send`, `/read`, `/hide`, `/mute`, `/poll`. Пункт меню «Сообщения» +
+  бейдж непрочитанных (`DMUnreadCount`).
+- **Реальное время**: polling (`/poll?after=<id>` → JSON), без WebSocket.
+- **Письма**: `handleMessageSend` планирует `DMAddNotification` (задержка
+  `dmNotifyDelay` = 3 мин), фон `sendDMNotifications` в `maintenanceLoop`
+  отправляет одно письмо на диалог, только если есть непрочитанные.
+- **Подписка на новинки**: галочка в профиле, `sendNewBooksDigest`
+  (интервал/окно — настройки `subscriptions.new_books_*`).
+- **Грабли (важно)**: в SQLite время — `TEXT 'YYYY-MM-DD HH:MM:SS.mmm'`
+  (`strftime %f`); сравнения — через `julianday` (`dmMSExpr`). Позиционные
+  `?` в склеенных JOIN-подзапросах SQLite связываются не по порядку — такие
+  запросы собираются с литералами (`DMDueNotifications`).
+- **Тесты**: `internal/store/dm_test.go` (хранилище),
+  `internal/admin/messages_test.go` (HTTP-сценарий).
 
 ## Как начать новый чат
 

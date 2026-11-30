@@ -50,6 +50,8 @@ const (
 	TemplateTest          = "test"
 	TemplatePasswordReset = "password_reset"
 	TemplateVerifyEmail   = "verify_email"
+	TemplateDirectMessage = "direct_message"
+	TemplateNewBooks      = "new_books"
 )
 
 // Ошибки пакета.

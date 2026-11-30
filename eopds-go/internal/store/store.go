@@ -148,6 +148,42 @@ type Store interface {
 	// возвращая число удалённых строк.
 	PurgeEmailTokens(ctx context.Context) (int64, error)
 
+	// Личные сообщения (ЛС): диалоги, участники, сообщения.
+	//
+	// DMUnreadCount — общее число непрочитанных (для бейджа в шапке).
+	DMUnreadCount(ctx context.Context, userID int64) (int64, error)
+	// DMListConversations — диалоги пользователя, последние сверху.
+	DMListConversations(ctx context.Context, userID int64) ([]DMConversation, error)
+	// DMConversationInfo — диалог глазами пользователя (ErrNotFound, если он
+	// не участник).
+	DMConversationInfo(ctx context.Context, convID, userID int64) (DMConversationView, error)
+	// DMMessages — сообщения диалога; afterID > 0 — только новые.
+	DMMessages(ctx context.Context, convID, userID, afterID int64, limit int) ([]DMMessage, error)
+	// DMOpenWith — открыть/создать диалог 1-на-1 (id диалога).
+	DMOpenWith(ctx context.Context, userID, peerID int64) (int64, error)
+	// DMSend — добавить сообщение (id сообщения).
+	DMSend(ctx context.Context, convID, userID int64, body string) (int64, error)
+	// DMMarkRead — отметить диалог прочитанным по сообщение uptoID (0 — всё).
+	DMMarkRead(ctx context.Context, convID, userID, uptoID int64) error
+	// DMHide — скрыть диалог у пользователя («удалить у себя»).
+	DMHide(ctx context.Context, convID, userID int64) error
+	// DMSetMuteEmail — включить/выключить письма о диалоге.
+	DMSetMuteEmail(ctx context.Context, convID, userID int64, mute bool) error
+	// DMAddNotification — запланировать письмо о непрочитанных (одно на диалог).
+	DMAddNotification(ctx context.Context, userID, convID int64, delay time.Duration) error
+	// DMDueNotifications — очередь писем ЛС, готовых к отправке.
+	DMDueNotifications(ctx context.Context, limit int) ([]DMDueNotification, error)
+	// DMMarkNotificationSent — закрыть запись очереди (errorText — итог).
+	DMMarkNotificationSent(ctx context.Context, id int64, errorText string) error
+
+	// Подписки на уведомления.
+	// SetSubscription — включить/выключить подписку (kind: new_books).
+	SetSubscription(ctx context.Context, userID int64, kind string, on bool) error
+	// GetSubscriptions — включённые подписки пользователя.
+	GetSubscriptions(ctx context.Context, userID int64) (map[string]bool, error)
+	// SubscriptionRecipients — получатели сводки по подписке kind.
+	SubscriptionRecipients(ctx context.Context, kind string) ([]SubscriptionRecipient, error)
+
 	// AddDownload фиксирует факт скачивания книги (для аналитики/статистики).
 	AddDownload(ctx context.Context, bookID, userID int64, format string) error
 
@@ -193,6 +229,8 @@ type Store interface {
 	EntityName(ctx context.Context, kind string, id int64) (string, error)
 	RandomBook(ctx context.Context) (LibraryBook, error)
 	RecentBooks(ctx context.Context, limit int) ([]LibraryBook, error)
+	// BooksAddedSince — книги, добавленные после момента since (unix ms).
+	BooksAddedSince(ctx context.Context, since int64, limit int) ([]LibraryBook, error)
 	// LatestBooks — книги, последние добавленные сверху (id DESC), постранично.
 	LatestBooks(ctx context.Context, page, size int) (LibraryPage, error)
 	// BookDownloadCount — число скачиваний книги (таблица downloads).
