@@ -103,17 +103,25 @@ Go-ядро — фактически новый проект со своим в�
 
 | Версия (`schema_version`) | Файл | Назначение |
 |---------------------------|------|------------|
-| 1 | `0001_baseline.sql` | Базовая схема ядра |
-| 2 | `0002_book_lang_code.sql` | Бэкфилл `books.lang_code` по первому символу `search_title` (1/2/3/9) |
-| 3 | `0003_scan_files.sql` | Отпечатки прочитанных файлов (`scan_files`) для инкрементального скана |
-| 4 | `0004_system_events.sql` | Журнал сообщений системы (`system_events`) для дашборда |
-| 5 | `0005_user_profile.sql` | Профиль пользователя: `display_name`, `avatar`, `allow_adult`, `pref_lang`, `pref_theme`, `read_font`, `read_font_size` |
-| 6 | `0006_book_ratings_comments.sql` | Оценки (`book_ratings`) и отзывы (`book_comments`) к книгам |
-| 7 | `0007_downloads_unique.sql` | Уникальность `downloads(book_id, user_id)` (частичный индекс) — популярность по уникальным читателям |
-| 8 | `0008_mail_smtp.sql` | Почта SMTP (`mail_smtp`), журнал отправок (`mail_sent`), одноразовые токены (`email_tokens`) |
-| 9 | `0009_email_verified.sql` | Подтверждение адреса: `users.email_verified_at` |
-| 10 | `0010_verify_code.sql` | Вид токена `verify_email_code` — 6-значный код подтверждения (расширен CHECK на `email_tokens.kind`) |
-| 11 | `0011_dm_subscriptions.sql` | Личные сообщения (`dm_conversations`, `dm_participants`, `dm_messages`, `dm_notifications`) и подписки на уведомления (`user_subscriptions`) |
+| 1 | `0001_baseline.sql` | **Единый baseline** — полная итоговая схема (schema_version = 11) |
+
+> **Один файл вместо одиннадцати.** Схема «схлопнута» в единый `0001_baseline.sql`:
+> он содержит итоговую структуру на момент `schema_version = 11`, которая ранее
+> собиралась из 11 последовательных миграций. Это сделано осознанно, пока
+> стенд тестовый: новую установку можно прочитать целиком в одном файле, а
+> свежая БД создаётся одним прогоном. Baseline сам фиксирует себя в
+> `schema_migrations` (v1) и выставляет `app_meta.schema_version = 11`.
+>
+> История «бывших» миграций (что они добавляли) сохранена ниже — в разделах
+> таблиц. **Будущие** изменения схемы оформляются новыми файлами `0002_*.sql`,
+> `0003_*.sql` и т.д. (PG и SQLite) с инкрементом `app_meta.schema_version`;
+> движок миграций набор файлов по-прежнему поддерживает.
+>
+> Что вобрал baseline (из бывших отдельных миграций): `books.lang_code`
+> бэкфилл (2), `scan_files` (3), `system_events` (4), профиль пользователя (5),
+> `book_ratings`/`book_comments` (6), уникальность `downloads(book_id,user_id)` (7),
+> почта SMTP / `mail_sent` / `email_tokens` (8), `users.email_verified_at` (9),
+> вид токена `verify_email_code` (10), личные сообщения и подписки (11).
 
 ## Сканирование и отслеживание удалений
 
@@ -283,7 +291,7 @@ PK `(book_id, series_id)`; индекс `(series_id, seq_no)`.
 | id | bigint PK | |
 | username | text UNIQUE | |
 | email | text NULL | необязательный; просим после регистрации |
-| email_verified_at | bigint NULL | unix ms подтверждения адреса (миграция 9); `NULL` — не подтверждён, сбрасывается при смене адреса |
+| email_verified_at | bigint NULL | unix ms подтверждения адреса; `NULL` — не подтверждён, сбрасывается при смене адреса |
 | password_hash | text | bcrypt/argon2 |
 | role | text | `admin` / `moderator` / `reader` (CHECK) |
 | is_root | boolean | единственный root-админ (создан при инсталляции) |
@@ -455,7 +463,7 @@ PK/уникальность `(book_id, kind)`; индекс `(book_id)`.
 
 ### `downloads` — популярность по уникальным читателям
 Каждая строка — «пользователь получил книгу» (скачал файл, открыл в читалке
-`format='read'` или получил по OPDS). С миграции 7 действует частичный
+`format='read'` или получил по OPDS). С baseline действует частичный
 уникальный индекс `downloads_book_user_uidx (book_id, user_id)
 WHERE user_id IS NOT NULL`: для залогиненных — **одна строка на пару
 (книга, пользователь)**, повторные скачивания/чтения дубль не создают

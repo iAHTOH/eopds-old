@@ -14,7 +14,9 @@
 - Подкоманды: `eopds scan` (сканер), `eopds serve|admin` (сервер),
   `eopds version`.
 - БД: PostgreSQL **и** SQLite через интерфейс `store.Store`; миграции в
-  `internal/migrate/migrations/{pg,sqlite}/` (парами, одинаковый номер).
+  `internal/migrate/migrations/{pg,sqlite}/`. Схема **схлопнута** в единый
+  `0001_baseline.sql` (обе СУБД): он вмещает итог бывших миграций 1..11
+  (`schema_version = 11`). Будущие изменения — новые файлы `0002_*.sql` и т.д.
 - Встраивание: `go:embed` (шаблоны `internal/admin/templates/*.html`,
   статика `internal/admin/static/`, `internal/i18n/translations.json`).
 

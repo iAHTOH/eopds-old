@@ -1,0 +1,41 @@
+# Тестовый стенд eopds на домашнем NAS (hnas).
+#
+# Отличия от docker-compose.go.yml:
+#   - нет локального контейнера БД: подключаемся к существующему PostgreSQL
+#     (контейнер pg18 на hnas, хост 10.16.88.3, порт 5433);
+#   - внешний порт 8088 -> внутренний 8080 (8080 на хосте занят nginx-ui);
+#   - конфиги монтируются из /docker/eopds_test (bind-mount в /config);
+#   - библиотека монтируется read-only из e-Book в /books;
+#   - контейнер работает от UID/GID 1000 (см. Dockerfile.go).
+#
+# Параметры БД заданы НЕ здесь, а в форме мастера установки (он сохранит
+# /config/config.json). Ниже ENV-контракт оставлен закомментированным как
+# шпаргалка: host/port/name/user/password тестовой БД.
+#
+# Запуск (на NAS, из каталога с этим файлом):
+#   docker compose -f docker-compose.hnas.yml up -d --build
+# Логи:
+#   docker compose -f docker-compose.hnas.yml logs -f eopds-go
+services:
+  eopds-go:
+    build:
+      context: .
+      dockerfile: Dockerfile.go
+    image: eopds-go:test
+    container_name: eopds-go
+    environment:
+      # Контракт развёртывания: только пути и адрес. БД — в config.json.
+      EOPDS_CONFIG_DIR: /config
+      EOPDS_ROOT_LIB: /books
+      EOPDS_SERVER_ADDR: ":8080"
+      TZ: Europe/Moscow
+    volumes:
+      # Конфиги и кэш обложек (bind-mount): правится с хоста, легко бэкапится.
+      - /docker/eopds_test:/config
+      # Коллекция книг (read-only). Что сканировать — в config.json (scan_paths).
+      - /srv/dev-disk-by-uuid-e831fb0d-2bba-40eb-813f-ea2c8df2b113/e-Book:/books:ro
+    ports:
+      # Внешний 8088 -> внутренний 8080 (проксируется Nginx-ui на
+      # https://eopds_test.iahtoh.ru).
+      - "8088:8080"
+    restart: unless-stopped

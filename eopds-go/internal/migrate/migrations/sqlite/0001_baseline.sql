@@ -1,8 +1,15 @@
--- Миграция 1: базовая схема ядра (SQLite).
--- Чистая установка. См. docs/db-schema.md.
+-- Миграция 1: полная схема ядра (SQLite).
+--
+-- Этот файл — ЕДИНЫЙ baseline: итоговая схема на момент schema_version = 11
+-- (ранее собиравшаяся из 11 последовательных миграций). Решение «схлопнуть»
+-- схему в один файл принято осознанно, пока стенд тестовый: новую установку
+-- можно прочитать целиком в одном месте. Движок миграций (internal/migrate)
+-- по-прежнему поддерживает набор NNNN_*.sql — будущие изменения оформляются
+-- файлами 0002_*.sql и т.д. с инкрементом app_meta.schema_version.
 --
 -- Типы SQLite динамические: INTEGER (rowid-идентификаторы), TEXT (время в
 -- RFC3339 UTC), INTEGER для флагов/размеров. Соответствие PG-схеме — по смыслу.
+--
 
 PRAGMA foreign_keys = ON;
 
@@ -20,7 +27,7 @@ CREATE TABLE schema_migrations (
     applied_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
     description TEXT    NOT NULL DEFAULT ''
 );
-INSERT INTO schema_migrations (version, description) VALUES (1, 'baseline schema');
+INSERT INTO schema_migrations (version, description) VALUES (1, 'полная схема (baseline, схлопнуто из 11 миграций)');
 
 CREATE TABLE counters (
     name       TEXT    PRIMARY KEY,
@@ -141,6 +148,15 @@ CREATE TABLE users (
     notify_new_versions INTEGER NOT NULL DEFAULT 0,
     messenger_kind TEXT,
     messenger_id   TEXT,
+    -- Профиль (миграция 5) и подтверждение почты (миграция 9).
+    display_name      TEXT    NOT NULL DEFAULT '',
+    avatar            TEXT,
+    allow_adult       INTEGER NOT NULL DEFAULT 1,
+    pref_lang         TEXT    NOT NULL DEFAULT '',
+    pref_theme        TEXT    NOT NULL DEFAULT '',
+    read_font         TEXT    NOT NULL DEFAULT '',
+    read_font_size    INTEGER NOT NULL DEFAULT 0,
+    email_verified_at INTEGER,
     created_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
 CREATE UNIQUE INDEX users_username_uidx ON users (username);
@@ -250,3 +266,162 @@ CREATE TABLE downloads (
 );
 CREATE INDEX downloads_downloaded_at_idx ON downloads (downloaded_at);
 CREATE INDEX downloads_book_idx ON downloads (book_id);
+-- Одна запись на (пользователь, книга) для залогиненных (миграция 7).
+CREATE UNIQUE INDEX downloads_book_user_uidx
+    ON downloads (book_id, user_id) WHERE user_id IS NOT NULL;
+-- =====================================================================
+-- Объекты из бывших миграций 3, 4, 6, 8, 11 (встроены в baseline).
+-- =====================================================================
+
+-- Миграция 3: отпечатки прочитанных файлов (инкрементальный скан).
+CREATE TABLE scan_files (
+    path  TEXT   PRIMARY KEY,
+    size  BIGINT NOT NULL DEFAULT 0,
+    mtime BIGINT NOT NULL DEFAULT 0   -- unix-время в наносекундах (int64)
+);
+
+-- Миграция 4: сообщения системы (журнал событий дашборда).
+CREATE TABLE system_events (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts         INTEGER     NOT NULL,                 -- unix ms
+    level      TEXT        NOT NULL DEFAULT 'info',  -- info | warn | error
+    category   TEXT        NOT NULL,                 -- scan.error, book.download, ...
+    actor      TEXT        NOT NULL DEFAULT '',      -- имя пользователя ('' — система)
+    actor_role TEXT        NOT NULL DEFAULT '',      -- admin | moderator | reader | ''
+    args       TEXT        NOT NULL DEFAULT '{}',    -- JSON с подстановками
+    created_at TEXT        NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+CREATE INDEX system_events_ts_idx ON system_events (ts);
+
+-- Миграция 6: оценки и отзывы к книгам.
+CREATE TABLE book_ratings (
+    book_id    INTEGER  NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    user_id    INTEGER  NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    score      INTEGER  NOT NULL CHECK (score >= 0 AND score <= 10),
+    created_at TEXT     NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+    updated_at TEXT     NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+    PRIMARY KEY (book_id, user_id)
+);
+CREATE INDEX book_ratings_user_idx ON book_ratings (user_id);
+
+CREATE TABLE book_comments (
+    id         INTEGER  PRIMARY KEY AUTOINCREMENT,
+    book_id    INTEGER  NOT NULL REFERENCES books(id)  ON DELETE CASCADE,
+    user_id    INTEGER  NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body       TEXT     NOT NULL,
+    created_at TEXT     NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+    updated_at TEXT     NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+CREATE INDEX book_comments_book_idx ON book_comments (book_id, created_at DESC);
+CREATE INDEX book_comments_user_idx ON book_comments (user_id);
+
+-- Миграция 8: исходящая почта (SMTP), журнал отправок, токены подтверждения.
+CREATE TABLE mail_smtp (
+    id             INTEGER  PRIMARY KEY CHECK (id = 1),
+    enabled        INTEGER  NOT NULL DEFAULT 0,
+    host           TEXT     NOT NULL DEFAULT '',
+    port           INTEGER  NOT NULL DEFAULT 587,
+    security       TEXT     NOT NULL DEFAULT 'starttls'
+                   CHECK (security IN ('smtps', 'starttls', 'none')),
+    username       TEXT     NOT NULL DEFAULT '',
+    password       TEXT     NOT NULL DEFAULT '',
+    from_addr      TEXT     NOT NULL DEFAULT '',
+    from_name      TEXT     NOT NULL DEFAULT '',
+    reply_to       TEXT     NOT NULL DEFAULT '',
+    verified_at    INTEGER  NOT NULL DEFAULT 0,
+    verify_message TEXT     NOT NULL DEFAULT '',
+    updated_at     TEXT     NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+    updated_by_id  INTEGER  REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE mail_sent (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts         INTEGER NOT NULL,
+    recipient  TEXT    NOT NULL,
+    subject    TEXT    NOT NULL DEFAULT '',
+    template   TEXT    NOT NULL DEFAULT '',
+    status     TEXT    NOT NULL DEFAULT 'queued'
+               CHECK (status IN ('queued', 'sent', 'error')),
+    error      TEXT    NOT NULL DEFAULT '',
+    message_id TEXT    NOT NULL DEFAULT '',
+    lang       TEXT    NOT NULL DEFAULT '',
+    user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE INDEX mail_sent_ts_idx        ON mail_sent (ts DESC);
+CREATE INDEX mail_sent_recipient_idx ON mail_sent (recipient);
+
+-- email_tokens уже с полным CHECK (включая verify_email_code из миграции 10).
+CREATE TABLE email_tokens (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email      TEXT    NOT NULL,
+    kind       TEXT    NOT NULL
+               CHECK (kind IN ('reset_password', 'verify_email',
+                      'verify_email_code')),
+    token_hash TEXT    NOT NULL,
+    ts         INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    used_at    INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX email_tokens_hash_uidx ON email_tokens (token_hash);
+CREATE INDEX email_tokens_user_idx ON email_tokens (user_id, kind);
+
+-- Миграция 11: личные сообщения (ЛС) и подписки.
+CREATE TABLE dm_conversations (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind            TEXT NOT NULL DEFAULT 'direct'
+                    CHECK (kind IN ('direct', 'group')),
+    created_at      TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP),
+    last_message_at TEXT
+);
+CREATE INDEX dm_conversations_last_idx ON dm_conversations (last_message_at DESC);
+
+CREATE TABLE dm_participants (
+    conversation_id INTEGER NOT NULL REFERENCES dm_conversations(id) ON DELETE CASCADE,
+    user_id         INTEGER NOT NULL,
+    joined_at       TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP),
+    last_read_at    TEXT,
+    hidden_at       TEXT,
+    mute_email      INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (conversation_id, user_id)
+);
+CREATE INDEX dm_participants_user_idx ON dm_participants (user_id);
+
+CREATE TABLE dm_messages (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id INTEGER NOT NULL REFERENCES dm_conversations(id) ON DELETE CASCADE,
+    sender_id       INTEGER NOT NULL,
+    body            TEXT NOT NULL,
+    created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f','now')),
+    edited_at       TEXT,
+    deleted_at      TEXT
+);
+CREATE INDEX dm_messages_conv_idx ON dm_messages (conversation_id, id);
+
+CREATE TABLE dm_notifications (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id         INTEGER NOT NULL,
+    conversation_id INTEGER NOT NULL REFERENCES dm_conversations(id) ON DELETE CASCADE,
+    created_at      TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP),
+    due_at          TEXT NOT NULL,
+    sent_at         TEXT,
+    error           TEXT
+);
+CREATE UNIQUE INDEX dm_notifications_pending_uidx
+    ON dm_notifications (user_id, conversation_id) WHERE sent_at IS NULL;
+CREATE INDEX dm_notifications_due_idx ON dm_notifications (due_at) WHERE sent_at IS NULL;
+
+CREATE TABLE user_subscriptions (
+    user_id    INTEGER NOT NULL,
+    kind       TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP),
+    PRIMARY KEY (user_id, kind)
+);
+
+-- Настройки отправки писем о новых поступлениях (в таблице settings).
+INSERT OR IGNORE INTO settings (key, value)
+    VALUES ('subscriptions.new_books_interval_hours', '24'),
+           ('subscriptions.new_books_period_days', '1');
+
+-- Фиксация базовой миграции и итоговой версии схемы.
+UPDATE app_meta SET schema_version = 11 WHERE id = 1;
