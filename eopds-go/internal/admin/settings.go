@@ -92,6 +92,17 @@ func (s *Server) handleSaveScanPaths(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, p)
 	}
 
+	// Валидация: путь должен быть абсолютным (начинаться с «/»). Пустой
+	// список допустим (каталоги можно задать позже), но молча
+	// несуществующие/относительные пути не сохраняем — предупреждаем.
+	for _, p := range paths {
+		if !strings.HasPrefix(p, "/") {
+			s.log.Warn("settings: путь сканирования не абсолютный", "path", p)
+			http.Redirect(w, r, "/settings?sec=scan&lang="+resolveLang(r)+"&scan_err=not_abs#scan", http.StatusSeeOther)
+			return
+		}
+	}
+
 	st := s.getStore()
 	if st == nil {
 		http.Redirect(w, r, "/settings", http.StatusSeeOther)
@@ -172,6 +183,10 @@ func (s *Server) settingsData(r *http.Request, data map[string]any) {
 			s.log.Warn("settings: scan paths", "err", err)
 		}
 		data["ScanPaths"] = paths
+		// Код ошибки действия со сканированием (?scan_err=) — для плашки.
+		if e := r.URL.Query().Get("scan_err"); e != "" {
+			data["ScanErr"] = e
+		}
 
 		if sum, ok := loadScanSummary(ctx, st); ok {
 			data["ScanStatus"] = "done"

@@ -88,6 +88,11 @@
 
 <h2 class="section-title" id="scan">{{T "settings.scan_dirs"}}</h2>
 <p class="muted">{{T "settings.scan_dirs_hint"}}</p>
+{{if eq .ScanErr "not_abs"}}
+<div class="alert" role="alert">{{T "settings.scan_err_not_abs"}}</div>
+{{else if eq .ScanErr "no_dir"}}
+<div class="alert" role="alert">{{T "settings.scan_err_no_dir"}}</div>
+{{end}}
 <section class="form-section">
 <form method="post" action="/settings/scan-dirs" class="scan-dirs">
   {{csrfField}}
@@ -101,6 +106,16 @@
     </div>
     {{end}}
   </div>
+  <!-- Эталон строки каталога: JS клонирует её, если строк в списке пока нет
+       (чистая установка — каталоги не заданы). -->
+  <template id="scan-dir-tpl">
+    <div class="scan-dir-row">
+      <input name="path" value="" placeholder="{{T "settings.scan_example"}}" spellcheck="false">
+      <button type="button" class="icon-btn dir-remove" title="{{T "settings.remove_dir"}}" aria-label="{{T "settings.remove_dir"}}">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 12h14"/></svg>
+      </button>
+    </div>
+  </template>
   <div class="form-actions">
     <button type="button" class="icon-btn" id="add-scan-dir" title="{{T "settings.add_dir"}}" aria-label="{{T "settings.add_dir"}}">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -146,11 +161,22 @@
   // Управление списком каталогов.
   var list = document.getElementById('scan-dirs-list');
   var add = document.getElementById('add-scan-dir');
+  var tpl = document.getElementById('scan-dir-tpl');
   if (add && list) {
+    // newRow() возвращает новый элемент строки каталога: клонирует первую
+    // существующую строку, а если список пуст (чистая установка — каталоги
+    // ещё не заданы) — берёт эталон из <template>.
+    function newRow() {
+      var src = list.querySelector('.scan-dir-row');
+      if (src) return src.cloneNode(true);
+      if (tpl && tpl.content && tpl.content.firstElementChild) {
+        return tpl.content.firstElementChild.cloneNode(true);
+      }
+      return null;
+    }
     add.addEventListener('click', function(){
-      var row = list.querySelector('.scan-dir-row');
-      if (!row) return;
-      var clone = row.cloneNode(true);
+      var clone = newRow();
+      if (!clone) return;
       var input = clone.querySelector('input');
       if (input) input.value = '';
       list.appendChild(clone);

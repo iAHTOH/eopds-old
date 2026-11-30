@@ -2,6 +2,7 @@ package admin
 
 import (
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 )
@@ -32,14 +33,27 @@ func (s *Server) handleScanRun(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, back, http.StatusSeeOther)
 		return
 	}
+	// Пути хранятся как ввёл пользователь (обычно абсолютные пути на хосте);
+	// для доступа из контейнера резолвим их в контейнерный корень.
 	var roots []string
+	missing := ""
 	for _, p := range paths {
-		if p != "" {
-			roots = append(roots, p)
+		p = s.cfg.ResolveLibraryPath(p)
+		if p == "" {
+			continue
 		}
+		// Проверяем, что каталог существует и доступен — иначе скан соберёт 0 книг.
+		fi, statErr := os.Stat(p)
+		if statErr != nil || !fi.IsDir() {
+			missing = p
+			continue
+		}
+		roots = append(roots, p)
 	}
 	if len(roots) == 0 {
-		http.Redirect(w, r, back, http.StatusSeeOther)
+		// Ни одного существующего каталога — предупреждаем и не запускаем.
+		s.log.Warn("scan: нет доступных каталогов", "missing", missing)
+		http.Redirect(w, r, back+"&scan_err=no_dir", http.StatusSeeOther)
 		return
 	}
 

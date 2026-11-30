@@ -26,6 +26,10 @@ services:
     environment:
       # Контракт развёртывания: только пути и адрес. БД — в config.json.
       EOPDS_CONFIG_DIR: /config
+      # Маппинг «хост → контейнер»: пользователь вводит путь на хосте
+      # (EOPDS_HOST_LIB), внутри контейнера библиотека доступна в
+      # EOPDS_ROOT_LIB (/books). Между ними система резолвит пути сама.
+      EOPDS_HOST_LIB: /srv/dev-disk-by-uuid-e831fb0d-2bba-40eb-813f-ea2c8df2b113/e-Book
       EOPDS_ROOT_LIB: /books
       EOPDS_SERVER_ADDR: ":8080"
       TZ: Europe/Moscow

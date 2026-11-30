@@ -82,8 +82,8 @@
     "users.inactive": "inactive",
     "users.empty": "No users.",
     "settings.scan_dirs": "Scanning folders",
-    "settings.scan_dirs_hint": "Folders where books are scanned (one path per field).",
-    "settings.scan_example": "/books",
+    "settings.scan_dirs_hint": "Absolute path to the library on the server (e.g. /srv/disk/e-Book). Enter the path as seen on the host — a single folder is fine.",
+    "settings.scan_example": "/srv/disk/e-Book",
     "settings.add_dir": "Add folder",
     "settings.remove_dir": "Remove folder",
     "settings.save": "Save",
@@ -312,7 +312,6 @@
     "profile.err_avatar_big": "Image is too large (max 4 MB).",
     "profile.err_avatar_none": "No file selected.",
     "profile.err_avatar_format": "Unsupported image format.",
-
     "settings.group_users": "Users",
     "settings.group_library": "Library",
     "settings.group_system": "System",
@@ -492,7 +491,9 @@
     "profile.notify_new_books": "New arrivals e-mail",
     "profile.notify_new_books_hint": "A digest of new books in the library. E-mails are sent only to a confirmed address.",
     "ev.dm.notified": "sent direct message e-mails: {count}",
-    "ev.subscriptions.new_books_sent": "sent the new arrivals digest: {count} recipients, {books} books"
+    "ev.subscriptions.new_books_sent": "sent the new arrivals digest: {count} recipients, {books} books",
+    "settings.scan_err_not_abs": "The path must be absolute (start with \"/\").",
+    "settings.scan_err_no_dir": "Folder not found or not accessible. Check the path and try again."
   },
   "ru": {
     "app.name": "Easy OPDS",
@@ -577,8 +578,8 @@
     "users.inactive": "отключён",
     "users.empty": "Пользователей нет.",
     "settings.scan_dirs": "Каталоги сканирования",
-    "settings.scan_dirs_hint": "Папки, в которых сканируются книги (по одному пути в поле).",
-    "settings.scan_example": "/books",
+    "settings.scan_dirs_hint": "Абсолютный путь к библиотеке на сервере (например, /srv/disk/e-Book). Указывайте путь так, как он виден на хосте — можно один каталог.",
+    "settings.scan_example": "/srv/disk/e-Book",
     "settings.add_dir": "Добавить каталог",
     "settings.remove_dir": "Удалить каталог",
     "settings.save": "Сохранить",
@@ -807,7 +808,6 @@
     "profile.err_avatar_big": "Изображение слишком большое (макс. 4 МБ).",
     "profile.err_avatar_none": "Файл не выбран.",
     "profile.err_avatar_format": "Неподдерживаемый формат изображения.",
-
     "settings.group_users": "Пользователи",
     "settings.group_library": "Библиотека",
     "settings.group_system": "Система",
@@ -987,6 +987,8 @@
     "profile.notify_new_books": "Письма о новых поступлениях",
     "profile.notify_new_books_hint": "Сводка о новых книгах в библиотеке. Письма отправляются только на подтверждённый адрес.",
     "ev.dm.notified": "отправил писем о личных сообщениях: {count}",
-    "ev.subscriptions.new_books_sent": "отправил сводку о новинках: {count} получателям, книг {books}"
+    "ev.subscriptions.new_books_sent": "отправил сводку о новинках: {count} получателям, книг {books}",
+    "settings.scan_err_not_abs": "Путь должен быть абсолютным (начинаться с «/»).",
+    "settings.scan_err_no_dir": "Каталог не найден или недоступен. Проверьте путь и попробуйте снова."
   }
 }

@@ -11,8 +11,11 @@
 //   - адрес HTTP-сервера.
 //
 // Совместимость развёртывания: ENV-переменные (EOPDS_DB_*, EOPDS_SERVER_ADDR,
-// EOPDS_CONFIG_DIR, EOPDS_ROOT_LIB) имеют приоритет над файлом. Legacy-файл
-// /config/db.json (только БД) также поддерживается как fallback.
+// EOPDS_CONFIG_DIR, EOPDS_ROOT_LIB, EOPDS_HOST_LIB) имеют приоритет над файлом.
+// EOPDS_HOST_LIB — путь библиотеки на хосте (как его вводит пользователь),
+// EOPDS_ROOT_LIB — точка монтирования внутри контейнера: по этим двум
+// строится маппинг для резолвинга путей сканирования (см. ResolveLibraryPath).
+// Legacy-файл /config/db.json (только БД) также поддерживается как fallback.
 //
 // Приоритет загрузки: ENV > config.json > db.json (legacy) > значения по умолчанию.
 package config
@@ -63,7 +66,15 @@ type Config struct {
 
 	// Каталоги.
 	ConfigDir string   // /config
-	ScanPaths []string // каталоги сканирования (может быть несколько)
+	ScanPaths []string // каталоги сканирования — пути КАК ВВОДИТ ПОЛЬЗОВАТЕЛЬ
+	// (обычно абсолютные пути на хосте, например /srv/.../e-Book)
+
+	// Маппинг «хост-корень → контейнерный корень» для резолвинга путей
+	// сканирования. Задаётся при развёртывании (ENV) и отражает привязку
+	// volume: HostLib (например /srv/.../e-Book) смонтирован в RootLib
+	// (например /books). Пользователю показывается только хост-путь.
+	HostLib string // EOPDS_HOST_LIB — путь библиотеки на хосте
+	RootLib string // EOPDS_ROOT_LIB — путь библиотеки внутри контейнера
 
 	// Корневой администратор из конфига (может быть пустым).
 	Admin AdminConfig
@@ -103,6 +114,7 @@ func Default() Config {
 		Addr:      ":8080",
 		ConfigDir: "/config",
 		ScanPaths: nil,
+		RootLib:   "/books", // контракт развёртывания: библиотека в /books
 	}
 }
 
@@ -159,8 +171,18 @@ func Load() (Config, error) {
 	if v := os.Getenv("EOPDS_SERVER_ADDR"); v != "" {
 		cfg.Addr = v
 	}
-	// EOPDS_ROOT_LIB — дефолтный каталог сканирования (если список ещё пуст).
-	if v := os.Getenv("EOPDS_ROOT_LIB"); v != "" && len(cfg.ScanPaths) == 0 {
+	// Маппинг «хост → контейнер» для путей библиотеки. HostLib — путь на
+	// хосте (как его видит пользователь), RootLib — точка монтирования
+	// внутри контейнера (EOPDS_ROOT_LIB, по умолчанию /books).
+	if v := os.Getenv("EOPDS_ROOT_LIB"); v != "" {
+		cfg.RootLib = v
+	}
+	if v := os.Getenv("EOPDS_HOST_LIB"); v != "" {
+		cfg.HostLib = v
+	}
+	// EOPDS_ROOT_LIB как единственный путь сканирования — только если список
+	// ещё пуст И не задан явный хост-корень (иначе пользователь укажет путь сам).
+	if v := os.Getenv("EOPDS_ROOT_LIB"); v != "" && len(cfg.ScanPaths) == 0 && cfg.HostLib == "" {
 		cfg.ScanPaths = []string{v}
 	}
 	if os.Getenv("EOPDS_DB_TYPE") != "" {
@@ -360,15 +382,46 @@ func (c Config) SQLiteDSN() string {
 	return "file:" + c.DBPath + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
 }
 
-// LibraryRoot возвращает корневой каталог коллекции (первый каталог
-// сканирования). Используется для чтения файлов книг (обложки и т.п.),
-// где пути в БД хранятся относительно этого корня.
-func (c Config) LibraryRoot() string {
-	if len(c.ScanPaths) > 0 && c.ScanPaths[0] != "" {
-		return c.ScanPaths[0]
+// ResolveLibraryPath переводит путь, введённый пользователем (обычно
+// абсолютный path на хосте), в путь, доступный внутри контейнера.
+//
+// Правило: если p начинается с HostLib (хост-корень библиотеки), префикс
+// HostLib заменяется на RootLib (контейнерный корень, /books). Иначе путь
+// возвращается без изменений — это либо уже контейнерный путь, либо когда
+// маппинг не задан (HostLib пуст). Пробелы по краям обрезаются.
+func (c Config) ResolveLibraryPath(p string) string {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		return ""
 	}
-	if v := os.Getenv("EOPDS_ROOT_LIB"); v != "" {
-		return v
+	host := strings.TrimRight(c.HostLib, "/")
+	if host == "" {
+		return p
+	}
+	root := strings.TrimRight(c.RootLib, "/")
+	if root == "" {
+		root = "/books"
+	}
+	// Один и тот же каталог (двоеточие не входит в путь файловой системы).
+	if p == host {
+		return root
+	}
+	if strings.HasPrefix(p, host+"/") {
+		return root + p[len(host):]
+	}
+	return p
+}
+
+// LibraryRoot возвращает корневой каталог коллекции ВНУТРИ контейнера.
+// Используется для чтения файлов книг (обложки и т.п.), где пути в БД
+// хранятся относительно этого корня. Берётся первый каталог сканирования,
+// отображённый через ResolveLibraryPath.
+func (c Config) LibraryRoot() string {
+	if len(c.ScanPaths) > 0 && strings.TrimSpace(c.ScanPaths[0]) != "" {
+		return c.ResolveLibraryPath(c.ScanPaths[0])
+	}
+	if c.RootLib != "" {
+		return c.RootLib
 	}
 	return "/books"
 }

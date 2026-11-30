@@ -21,6 +21,8 @@
 ### Развёртывание
 - [deploy/docker.md](deploy/docker.md) — запуск в Docker (PostgreSQL и SQLite).
 - [deploy/configuration.md](deploy/configuration.md) — все параметры конфигурации (ENV и config.json).
+- [deploy/hnas.md](deploy/hnas.md) — тестовый стенд на домашнем NAS: железо, диски, нюансы для оптимизации сканера.
+- [deploy/baseline-scan.md](deploy/baseline-scan.md) — baseline первого полного скана реальной библиотеки (710k книг, 1 ч 26 мин) — отправная точка для замеров производительности.
 
 ### Разработка
 - [architecture.md](architecture.md) — как устроен код.
