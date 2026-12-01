@@ -122,9 +122,14 @@
       {{/* Подписки на письма. Отправляются отдельной формой на каждой
            странице: здесь — на новой странице, на странице профиля НЕ
            отправляются (сервер только сохраняет состояние). */}}
-      <label class="row"><span>{{T "profile.notify_new_books"}}</span>
+      {{/* Переключатель (как «Полный скан» в разделе «Сканирование»):
+           ввод принадлежит форме профиля через атрибут form. */}}
+      <label class="switch">
         <input type="checkbox" form="prefs-form" name="notify_new_books" value="1"
-               {{if .NotifyNewBooks}}checked{{end}}></label>
+               {{if .NotifyNewBooks}}checked{{end}}>
+        <span class="switch-slider" aria-hidden="true"></span>
+        <span class="switch-label">{{T "profile.notify_new_books"}}</span>
+      </label>
       <p class="muted small">{{T "profile.notify_new_books_hint"}}</p>
 
       <div class="form-actions">
