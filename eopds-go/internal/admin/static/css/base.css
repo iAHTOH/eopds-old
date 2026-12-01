@@ -1459,3 +1459,14 @@ select:focus {
   margin: 4px 0 8px;
 }
 .nowrap { white-space: nowrap; }
+
+/* Управление пользователями (раздел Настройки → Пользователи):
+   компактные кнопки действий в строке таблицы. */
+.btn-sm { padding: 3px 9px; font-size: .82rem; line-height: 1.3; }
+.user-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.inline-form { display: inline-flex; margin: 0; }
+.inline-form select { padding: 3px 6px; font-size: .82rem; }
+.gen-password code {
+  display: inline-block; padding: 4px 10px; border-radius: 6px;
+  background: var(--hover-bg, rgba(0,0,0,.05)); user-select: all;
+}

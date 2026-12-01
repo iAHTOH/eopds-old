@@ -24,6 +24,76 @@
   <h1>{{T "settings.nav_users"}}</h1>
   <p class="muted">{{T "settings.users_subtitle"}}</p>
 </header>
+
+{{if .GeneratedPassword}}
+<div class="alert alert-ok" role="status">
+  <strong>{{T "users.pw_title"}}</strong>
+  {{if .GeneratedFor}}<span class="muted small">— {{.GeneratedFor}}</span>{{end}}
+  <div class="gen-password" style="margin:.4rem 0;font-family:ui-monospace,monospace;font-size:1.2rem;letter-spacing:.03em">
+    <code id="gen-password">{{.GeneratedPassword}}</code>
+    <button type="button" class="btn btn-sm" id="copy-password"
+            data-copied="{{T "users.copied"}}"
+            data-failed="{{T "users.copy_failed"}}">{{T "users.copy"}}</button>
+  </div>
+  <span class="small muted">{{T "users.pw_once"}}</span>
+</div>
+{{end}}
+
+{{$flash := .UsersFlash}}
+{{if $flash}}
+{{$key := printf "users.flash.%s" $flash}}
+<div class="alert {{if or (eq $flash "delete_ok") (eq $flash "role_ok") (eq $flash "active_ok")}}alert-ok{{end}}" role="status">{{T $key}}</div>
+{{end}}
+
+{{if .CanManage}}
+<h2 class="section-title" id="add">{{T "users.add"}}</h2>
+<p class="muted small">{{T "users.add_hint"}}</p>
+<section class="form-section">
+<form method="post" action="/settings/users/create" class="users-add" autocomplete="off">
+  {{csrfField}}
+  <label class="row"><span>{{T "users.username"}}</span>
+    <input name="username" required minlength="3" maxlength="32" spellcheck="false"
+           pattern="[A-Za-z0-9_.\-]{3,32}" placeholder="reader"></label>
+  <label class="row"><span>{{T "users.email_optional"}}</span>
+    <input name="email" type="email" spellcheck="false" placeholder="user@example.com"></label>
+  <label class="row"><span>{{T "users.role"}}</span>
+    <select name="role">
+      <option value="reader">{{roleName "reader"}}</option>
+      {{if .IsRealAdmin}}
+      <option value="moderator">{{roleName "moderator"}}</option>
+      <option value="admin">{{roleName "admin"}}</option>
+      {{end}}
+    </select></label>
+  <p class="muted small">{{T "users.pw_auto_hint"}}</p>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-accent">{{T "users.create"}}</button>
+  </div>
+</form>
+</section>
+
+<h2 class="section-title" id="invite">{{T "users.invite_title"}}</h2>
+<p class="muted small">{{T "users.invite_hint"}}</p>
+<section class="form-section">
+<form method="post" action="/settings/users/invite" class="users-invite" autocomplete="off">
+  {{csrfField}}
+  <label class="row"><span>{{T "users.email"}}</span>
+    <input name="email" type="email" required spellcheck="false" placeholder="user@example.com"></label>
+  <label class="row"><span>{{T "users.role"}}</span>
+    <select name="role">
+      <option value="reader">{{roleName "reader"}}</option>
+      {{if .IsRealAdmin}}
+      <option value="moderator">{{roleName "moderator"}}</option>
+      <option value="admin">{{roleName "admin"}}</option>
+      {{end}}
+    </select></label>
+  <div class="form-actions">
+    <button type="submit" class="btn">{{T "users.invite_send"}}</button>
+  </div>
+</form>
+</section>
+{{end}}
+
+<h2 class="section-title" id="users">{{T "settings.nav_users"}}</h2>
 <table class="table">
   <thead>
     <tr>
@@ -33,23 +103,102 @@
       <th>{{T "users.role"}}</th>
       <th>{{T "users.status"}}</th>
       <th>{{T "users.created"}}</th>
+      {{if .CanManage}}<th>{{T "users.actions"}}</th>{{end}}
     </tr>
   </thead>
   <tbody>
-    {{range .Users}}
+    {{range .UserRows}}
+    {{$u := .User}}
     <tr>
-      <td>{{.ID}}</td>
-      <td>{{.Username}}{{if .IsRoot}} <span class="badge badge-root">root</span>{{end}}</td>
-      <td>{{if .Email}}{{.Email}}{{else}}<span class="muted">—</span>{{end}}</td>
-      <td><span class="badge badge-{{.Role}}">{{roleName .Role}}</span></td>
-      <td>{{if .IsActive}}<span class="dot dot-on"></span>{{T "users.active"}}{{else}}<span class="dot dot-off"></span>{{T "users.inactive"}}{{end}}</td>
-      <td class="muted">{{.CreatedAt}}</td>
+      <td>{{$u.ID}}</td>
+      <td>{{$u.Username}}{{if $u.IsRoot}} <span class="badge badge-root">root</span>{{end}}
+        {{if $u.MustChangePassword}} <span class="badge badge-moderator" title="{{T "users.must_change_hint"}}">{{T "users.must_change"}}</span>{{end}}</td>
+      <td>{{if $u.Email}}{{$u.Email}}{{else}}<span class="muted">—</span>{{end}}</td>
+      <td><span class="badge badge-{{$u.Role}}">{{roleName $u.Role}}</span></td>
+      <td>{{if $u.IsActive}}<span class="dot dot-on"></span>{{T "users.active"}}{{else}}<span class="dot dot-off"></span>{{T "users.inactive"}}{{end}}</td>
+      <td class="muted">{{$u.CreatedAt}}</td>
+      {{if $.CanManage}}
+      <td class="user-actions">
+        {{if .CanRole}}
+        <form method="post" action="/settings/users/{{$u.ID}}/role" class="inline-form">
+          {{csrfField}}
+          <select name="role" onchange="this.form.submit()" title="{{T "users.change_role"}}">
+            <option value="reader" {{if eq $u.Role "reader"}}selected{{end}}>{{roleName "reader"}}</option>
+            <option value="moderator" {{if eq $u.Role "moderator"}}selected{{end}}>{{roleName "moderator"}}</option>
+            <option value="admin" {{if eq $u.Role "admin"}}selected{{end}}>{{roleName "admin"}}</option>
+          </select>
+        </form>
+        {{end}}
+        {{if .CanManage}}
+        <form method="post" action="/settings/users/{{$u.ID}}/active" class="inline-form">
+          {{csrfField}}
+          <input type="hidden" name="active" value="{{if $u.IsActive}}0{{else}}1{{end}}">
+          <button type="submit" class="btn btn-sm">{{if $u.IsActive}}{{T "users.disable"}}{{else}}{{T "users.enable"}}{{end}}</button>
+        </form>
+        <form method="post" action="/settings/users/{{$u.ID}}/password" class="inline-form">
+          {{csrfField}}
+          <button type="submit" class="btn btn-sm">{{T "users.reset_pw"}}</button>
+        </form>
+        {{end}}
+        {{if .CanDelete}}
+        <form method="post" action="/settings/users/{{$u.ID}}/delete" class="inline-form"
+              onsubmit="return confirm('{{T "users.delete_confirm"}}');">
+          {{csrfField}}
+          <input type="hidden" name="confirm" value="yes">
+          <button type="submit" class="btn btn-sm btn-dark-danger">{{T "users.delete"}}</button>
+        </form>
+        {{end}}
+      </td>
+      {{end}}
     </tr>
     {{else}}
-    <tr><td colspan="6" class="muted">{{T "users.empty"}}</td></tr>
+    <tr><td colspan="7" class="muted">{{T "users.empty"}}</td></tr>
     {{end}}
   </tbody>
 </table>
+
+<script>
+(function(){
+  // Копирование сгенерированного пароля в буфер обмена. navigator.clipboard
+  // доступен только в secure context (HTTPS/localhost); при работе по plain
+  // HTTP используем фолбэк через временный <textarea> + execCommand.
+  var btn = document.getElementById('copy-password');
+  var code = document.getElementById('gen-password');
+  if (!btn || !code) return;
+  var label = btn.textContent;
+  var resetTimer = null;
+
+  function flash(ok) {
+    btn.textContent = ok ? btn.dataset.copied : btn.dataset.failed;
+    if (resetTimer) clearTimeout(resetTimer);
+    resetTimer = setTimeout(function(){ btn.textContent = label; }, 1800);
+  }
+
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'absolute';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  btn.addEventListener('click', function(){
+    var text = code.textContent || '';
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function(){ flash(true); },
+        function(){ flash(legacyCopy(text)); });
+    } else {
+      flash(legacyCopy(text));
+    }
+  });
+})();
+</script>
 {{end}}
 
 {{define "settings_scan"}}

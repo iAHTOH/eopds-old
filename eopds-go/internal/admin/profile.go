@@ -138,6 +138,7 @@ func (s *Server) profileData(r *http.Request, data map[string]any) {
 	}
 	data["ReadFontSize"] = fontSize
 	data["HasAvatar"] = u.Avatar != ""
+	data["MustChangePassword"] = u.MustChangePassword
 	data["AvatarURL"] = avatarURL(u)
 	data["Initial"] = greetingInitial(u.NameForGreeting())
 	// Подписка на письма о новых поступлениях (идёт вместе с предпочтениями).
@@ -308,6 +309,12 @@ func (s *Server) handlePasswordChange(w http.ResponseWriter, r *http.Request) {
 		s.flash(w, r, "profile", "err", "profile.err_save")
 		s.redirect(w, r, "/settings/profile")
 		return
+	}
+	// Пароль сменил сам пользователь — флаг принудительной смены снимаем.
+	if u.MustChangePassword {
+		if err := st.ClearMustChangePassword(r.Context(), u.ID); err != nil {
+			s.log.Warn("profile: clear must change", "err", err)
+		}
 	}
 	s.logEventUser(r.Context(), u, store.EventWarn, "profile.password", nil)
 	s.flash(w, r, "profile", "ok", "profile.ok_pw")

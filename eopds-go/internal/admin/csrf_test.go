@@ -1,8 +1,11 @@
 package admin
 
 import (
+	"bytes"
 	"context"
+	"mime/multipart"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -84,6 +87,38 @@ func TestCSRFFieldRendered(t *testing.T) {
 	}
 	if !strings.Contains(body, `value="`+csrfFromResp(t, w)+`"`) {
 		t.Fatal("значение поля не совпадает с выданным токеном")
+	}
+}
+
+// Регрессия: формы multipart/form-data (загрузка аватарки) должны проходить
+// CSRF-проверку — поле _csrf читается через ParseMultipartForm, а не ParseForm.
+func TestCSRFMultipartFieldAccepted(t *testing.T) {
+	srv, st := newTestServer(t)
+	if err := st.SaveMailSettings(context.Background(), store.MailSettings{
+		Enabled: true, Host: "smtp.example.com", Port: 587, Security: "starttls",
+		FromAddr: "lib@example.com",
+	}, 0); err != nil {
+		t.Fatalf("mail settings: %v", err)
+	}
+	tok := getCSRF(t, srv, "/reset", nil)
+
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	if err := mw.WriteField(csrfFormField, tok); err != nil {
+		t.Fatalf("write field: %v", err)
+	}
+	if err := mw.WriteField("email", "a@example.com"); err != nil {
+		t.Fatalf("write field: %v", err)
+	}
+	_ = mw.Close()
+
+	r := httptest.NewRequest(http.MethodPost, "/reset", &buf)
+	r.Header.Set("Content-Type", mw.FormDataContentType())
+	r.AddCookie(csrfCookieHTTP(tok))
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, r)
+	if w.Code == http.StatusForbidden {
+		t.Fatalf("multipart-форма с _csrf не должна отклоняться CSRF: %s", w.Body.String())
 	}
 }
 

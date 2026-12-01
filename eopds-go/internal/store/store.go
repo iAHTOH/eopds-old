@@ -58,6 +58,31 @@ type Store interface {
 	// SetUserPasswordHash обновляет хеш пароля пользователя по id.
 	SetUserPasswordHash(ctx context.Context, id int64, passwordHash string) error
 
+	// Управление пользователями (админка). Права проверяет HTTP-слой.
+	// CreateManagedUser — создать пользователя, заведённого админом/модератором
+	// (mustChange — требовать смену пароля при входе).
+	CreateManagedUser(ctx context.Context, username, email, passwordHash, role string, mustChange bool) (int64, error)
+	// SetUserRole меняет роль (root — нельзя).
+	SetUserRole(ctx context.Context, id int64, role string) error
+	// SetUserActive включает/выключает пользователя (root — нельзя).
+	SetUserActive(ctx context.Context, id int64, active bool) error
+	// SetUserPasswordManaged задаёт новый пароль (и флаг must_change), отзывая сессии.
+	SetUserPasswordManaged(ctx context.Context, id int64, passwordHash string, mustChange bool, keepSession string) error
+	// ClearMustChangePassword сбрасывает флаг принудительной смены пароля.
+	ClearMustChangePassword(ctx context.Context, id int64) error
+	// DeleteUser удаляет пользователя и его сессии (root — нельзя).
+	DeleteUser(ctx context.Context, id int64) error
+
+	// Приглашения в библиотеку по e-mail.
+	// CreateInvite сохраняет приглашение (только хеш токена), возвращает id.
+	CreateInvite(ctx context.Context, inv Invite) (string, error)
+	// GetInviteByHash — действующее приглашение по хешу (ErrInviteNotFound).
+	GetInviteByHash(ctx context.Context, tokenHash string) (Invite, error)
+	// MarkInviteAccepted помечает приглашение принятым.
+	MarkInviteAccepted(ctx context.Context, id string) error
+	// DeleteInvitesByEmail удаляет непринятые приглашения для адреса.
+	DeleteInvitesByEmail(ctx context.Context, email string) error
+
 	// UpdateProfile обновляет редактируемые поля профиля (имя, email,
 	// предпочтения). Логин, роль и allow_adult здесь не меняются.
 	UpdateProfile(ctx context.Context, p ProfileUpdate) error
@@ -288,6 +313,9 @@ type User struct {
 	Avatar string
 	// AllowAdult — разрешён показ книг 18+ (правит модератор/админ).
 	AllowAdult bool
+	// MustChangePassword — пароль задан админом/модератором; при следующем
+	// входе пользователь обязан сменить его (миграция 12).
+	MustChangePassword bool
 	// EmailVerifiedAt — время подтверждения адреса почты (unix ms; 0 — не подтверждён).
 	// Сбрасывается при любой смене адреса (см. UpdateProfile).
 	EmailVerifiedAt int64

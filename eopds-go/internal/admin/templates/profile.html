@@ -8,6 +8,7 @@
 
     {{if .FlashErr}}<div class="alert" role="alert">{{.FlashErr}}</div>{{end}}
     {{if .FlashOK}}<div class="alert alert-ok" role="status">{{.FlashOK}}</div>{{end}}
+    {{if .MustChangePassword}}<div class="alert" role="alert">{{T "profile.must_change_banner"}}</div>{{end}}
 
     {{/* Аватар + краткая сводка */}}
     <section class="prof-identity">

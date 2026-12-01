@@ -76,6 +76,7 @@ func New(cfg config.Config, log *slog.Logger) (*Server, error) {
 		"reset":           "templates/reset.html",
 		"reset_confirm":   "templates/reset_confirm.html",
 		"verify":          "templates/verify.html",
+		"invite":          "templates/invite.html",
 		"portal":          "templates/portal.html",
 		"library_home":    "templates/library_home.html",
 		"messages":        "templates/messages.html",
@@ -142,6 +143,9 @@ func (s *Server) Handler() http.Handler {
 	// Подтверждение адреса почты: переход по ссылке из письма (без входа —
 	// ссылка может быть открыта на другом устройстве/в другом браузере).
 	mux.HandleFunc("GET /verify", s.handleVerifyConfirm)
+	// Регистрация по ссылке-приглашению (без входа — ссылка из письма).
+	mux.HandleFunc("GET /invite", s.handleInvite)
+	mux.HandleFunc("POST /invite", s.publicForm(s.handleInvite))
 	mux.HandleFunc("GET /dashboard", s.requireAuth(s.handleDashboard))
 	mux.HandleFunc("GET /dashboard/popular", s.requireAuth(s.handleDashboardPopular))
 	mux.HandleFunc("GET /dashboard/events/download", s.requireAuth(s.handleEventsDownload))
@@ -200,6 +204,16 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /settings/mail/verify", s.requireAuth(s.requireRole("admin", s.handleVerifyMail)))
 	mux.HandleFunc("POST /settings/mail/test", s.requireAuth(s.requireRole("admin", s.handleTestMail)))
 	mux.HandleFunc("POST /settings/mail/clear", s.requireAuth(s.requireRole("admin", s.handleClearMailLog)))
+	// Пользователи: создание/деактивация/пароль — модератор и выше (с
+	// ограничениями по рангу см. settings_users.go); смена роли и удаление —
+	// только admin.
+	mux.HandleFunc("POST /settings/users/create", s.requireAuth(s.requireMinRole("moderator", s.handleUserCreate)))
+	mux.HandleFunc("POST /settings/users/{id}/role", s.requireAuth(s.requireRole("admin", s.handleUserRole)))
+	mux.HandleFunc("POST /settings/users/{id}/active", s.requireAuth(s.requireMinRole("moderator", s.handleUserActive)))
+	mux.HandleFunc("POST /settings/users/{id}/password", s.requireAuth(s.requireMinRole("moderator", s.handleUserPassword)))
+	mux.HandleFunc("POST /settings/users/{id}/delete", s.requireAuth(s.requireRole("admin", s.handleUserDelete)))
+	// Приглашения: модератор и выше (роль ограничивается в обработчике).
+	mux.HandleFunc("POST /settings/users/invite", s.requireAuth(s.requireMinRole("moderator", s.handleUserInvite)))
 	mux.HandleFunc("GET /settings/profile", s.requireAuth(s.handleProfile))
 	mux.HandleFunc("POST /settings/profile", s.requireAuth(s.handleProfileSave))
 	mux.HandleFunc("POST /settings/profile/password", s.requireAuth(s.handlePasswordChange))

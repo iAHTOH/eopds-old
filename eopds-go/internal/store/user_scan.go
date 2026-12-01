@@ -18,7 +18,8 @@ func (s *DBStore) userSelectCols(prefix ...string) string {
 	return col("id") + ", " + col("username") + ", " + col("display_name") + ", " +
 		col("email") + ", " + col("password_hash") + ", " + col("role") + ", " +
 		col("is_root") + ", " + col("is_active") + ", " + col("avatar") + ", " +
-		col("allow_adult") + ", " + col("pref_lang") + ", " + col("pref_theme") + ", " +
+		col("allow_adult") + ", " + col("must_change_password") + ", " +
+		col("pref_lang") + ", " + col("pref_theme") + ", " +
 		col("read_font") + ", " + col("read_font_size") + ", " +
 		"COALESCE(" + col("email_verified_at") + ", 0), " + s.createdAtExpr(p+"created_at")
 }
@@ -27,10 +28,10 @@ func (s *DBStore) userSelectCols(prefix ...string) string {
 func scanUser(r rowScanner) (*User, error) {
 	u := &User{}
 	var email, avatar sql.NullString
-	var isRoot, isActive, allowAdult any
+	var isRoot, isActive, allowAdult, mustChange any
 	err := r.Scan(
 		&u.ID, &u.Username, &u.DisplayName, &email, &u.PasswordHash, &u.Role,
-		&isRoot, &isActive, &avatar, &allowAdult,
+		&isRoot, &isActive, &avatar, &allowAdult, &mustChange,
 		&u.PrefLang, &u.PrefTheme, &u.ReadFont, &u.ReadFontSize,
 		&u.EmailVerifiedAt, &u.CreatedAt,
 	)
@@ -40,6 +41,7 @@ func scanUser(r rowScanner) (*User, error) {
 	u.IsRoot = asBool(isRoot)
 	u.IsActive = asBool(isActive)
 	u.AllowAdult = asBool(allowAdult)
+	u.MustChangePassword = asBool(mustChange)
 	if email.Valid {
 		u.Email = &email.String
 	}

@@ -15,7 +15,7 @@
 - [architecture.md](architecture.md) — общая архитектура системы (Go).
 - [security.md](security.md) — безопасность: CSRF-защита форм (токены, cookie, исключения, как добавить форму).
 - [versioning.md](versioning.md) — версионирование, схема БД, проверка обновлений.
-- [db-schema.md](db-schema.md) — схема БД Go-ядра: таблицы, индексы, миграции (`schema_version` 11).
+- [db-schema.md](db-schema.md) — схема БД Go-ядра: таблицы, индексы, миграции (`schema_version` 12).
 - [roadmap.md](roadmap.md) — план развития проекта.
 
 ### Развёртывание
@@ -39,6 +39,7 @@
 - [go/messages.md](go/messages.md) — личные сообщения (`/messages/*`): диалоги, непрочитанные, очередь писем, подписка на новинки.
 - [go/system-events.md](go/system-events.md) — «Сообщения системы» на дашборде: журнал событий, категории, ротация, скачивание `.log`.
 - [go/profile-settings.md](go/profile-settings.md) — профиль пользователя (`/settings/profile`) и раздел «Настройки» (`/settings`): аватар, предпочтения, меню по ролям.
+- [go/users.md](go/users.md) — управление пользователями в «Настройки → Пользователи» и приглашения по e-mail (`/invite`).
 - [translating.md](translating.md) — как сделать перевод (для пулл-реквестов).
 - [contributing.md](contributing.md) — как внести вклад в проект.
 

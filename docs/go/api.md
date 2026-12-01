@@ -48,12 +48,21 @@ read-only эндпоинты доступны без неё.
 | POST | `/settings/mail/verify` | проверить соединение и вход в SMTP без отправки письма → `flash=verified` / `flash=verify_failed` |
 | POST | `/settings/mail/test` | тестовое письмо на `to` (с проверкой адреса) → `flash=test_queued` или `err=mail.check.*` |
 | POST | `/settings/mail/clear` | очистить журнал отправок → `flash=log_cleared` |
+| GET | `/settings?sec=users` | раздел «Пользователи»: список, создание, приглашение — moderator+ ([users.md](users.md)) |
+| POST | `/settings/users/create` | создать пользователя (`username`, `email`, `role`); пароль генерируется и показывается один раз |
+| POST | `/settings/users/{id}/role` | сменить роль (`role`) — только admin |
+| POST | `/settings/users/{id}/active` | вкл/выкл (`active=1\|0`) — moderator+ (только читателей для модератора) |
+| POST | `/settings/users/{id}/password` | сгенерировать новый пароль; отзывает сессии пользователя — moderator+ |
+| POST | `/settings/users/{id}/delete` | удалить (`confirm=yes`) — только admin |
+| POST | `/settings/users/invite` | отправить приглашение (`email`, `role`) — moderator+ |
 | GET | `/login` | форма входа; при настроенной почте — ссылка «Забыли пароль?»; `?reset=1` — сообщение об успешном сбросе |
 | GET | `/reset` | форма запроса сброса пароля ([mail.md](mail.md#сброс-пароля-по-почте)) |
 | POST | `/reset` | `email=<адрес>`; всегда `303` на `/reset?sent=1` (не раскрывает наличие адреса) |
 | GET | `/reset/confirm?token=...` | форма нового пароля; неверный/просроченный/использованный токен → `400` |
 | POST | `/reset/confirm` | `token`, `password`, `password2` (мин. 8 символов); успех → `303` на `/login?reset=1` |
 | GET | `/verify?token=...` | подтверждение адреса почты по ссылке из письма, без входа; `200` — подтверждён (`verify.done`/`verify.already`), `400` — ссылка недействительна (`verify.bad_token`) или адрес сменён (`verify.email_changed`). См. [mail.md](mail.md#подтверждение-адреса-e-mail) |
+| GET | `/invite?token=...` | форма регистрации по приглашению (без входа); неверный/просроченный токен → `400`. См. [users.md](users.md) |
+| POST | `/invite` | `token`, `username`, `password`, `password2` (мин. 8 символов); успех → `303` на `/login?invited=1` |
 | GET | `/dashboard` | дашборд; блок «Сообщения системы» — для admin/root и moderator ([system-events.md](system-events.md)) |
 | GET | `/dashboard/popular` | «Популярные книги»: по скачиваниям/рейтингу, постранично, с сортировкой (`?by=downloads\|rating&page=&sort=desc\|asc`) — для авторизованных |
 | GET | `/dashboard/events/download` | скачать журнал сообщений системы (`.log`, до `events.max_rows` строк); admin/root, moderator |
@@ -138,7 +147,7 @@ read-only эндпоинты доступны без неё.
   "version": "0.67.3",
   "commit": "abc1234",
   "built_at": "2026-01-16T10:00:00Z",
-  "schema_version": 11,
+  "schema_version": 12,
   "db": "postgres"
 }
 ```

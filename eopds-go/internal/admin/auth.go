@@ -108,9 +108,32 @@ func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 			http.Redirect(w, r, "/login?next="+url.QueryEscape(nextURL), http.StatusSeeOther)
 			return
 		}
+		// Принудительная смена пароля: пока флаг стоит, пускаем только на
+		// страницу профиля/смены пароля и выход — остальное редиректим.
+		if u.MustChangePassword && !mustChangeAllowedPath(r) {
+			http.Redirect(w, r, "/settings/profile?must_change=1", http.StatusSeeOther)
+			return
+		}
 		// Токен привязан к пользователю — проверяем уже после аутентификации.
 		s.csrfGuard(next)(w, r2)
 	}
+}
+
+// mustChangeAllowedPath — пути, доступные при обязательной смене пароля
+// (профиль, смена пароля, выход, статика).
+func mustChangeAllowedPath(r *http.Request) bool {
+	p := r.URL.Path
+	switch {
+	case p == "/settings/profile":
+		return true
+	case p == "/settings/profile/password":
+		return true
+	case p == "/logout", p == "/login":
+		return true
+	case strings.HasPrefix(p, "/static/"):
+		return true
+	}
+	return false
 }
 
 // csrfGuard проверяет CSRF на изменяющих запросах. Вызывается после
@@ -270,6 +293,10 @@ func (s *Server) renderLogin(w http.ResponseWriter, r *http.Request, errMsg, use
 	// Сообщение после успешного сброса пароля по ссылке из письма.
 	if r.URL.Query().Get("reset") == "1" {
 		data["Info"] = s.translatorFor(r)("reset.done")
+	}
+	// Сообщение после регистрации по приглашению.
+	if r.URL.Query().Get("invited") == "1" {
+		data["Info"] = s.translatorFor(r)("invite.created")
 	}
 	s.render(w, r, "login", data)
 }

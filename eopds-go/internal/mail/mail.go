@@ -50,6 +50,7 @@ const (
 	TemplateTest          = "test"
 	TemplatePasswordReset = "password_reset"
 	TemplateVerifyEmail   = "verify_email"
+	TemplateInvite        = "invite"
 	TemplateDirectMessage = "direct_message"
 	TemplateNewBooks      = "new_books"
 )

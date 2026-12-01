@@ -148,8 +148,17 @@ func (s *Server) checkCSRF(r *http.Request) bool {
 	tok := csrfTokenFromCookie(c.Value)
 	sent := r.Header.Get(csrfHeaderName)
 	if sent == "" {
-		_ = r.ParseForm()
-		sent = r.PostFormValue(csrfFormField)
+		// Формы с enctype=multipart/form-data (например, загрузка аватарки)
+		// ParseForm НЕ разбирает — нужен ParseMultipartForm. Для обычных
+		// urlencoded-форм ParseForm достаточно. Лимит тела — как у загрузки
+		// аватара (4 МиБ), чтобы не буферизовать лишнее.
+		if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+			_ = r.ParseMultipartForm(8 << 20)
+			sent = r.FormValue(csrfFormField)
+		} else {
+			_ = r.ParseForm()
+			sent = r.PostFormValue(csrfFormField)
+		}
 	}
 	if tok == "" || sent == "" {
 		return false

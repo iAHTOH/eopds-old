@@ -218,3 +218,60 @@ This message was sent automatically; please do not reply.`,
 			html.EscapeString(libraryName), html.EscapeString(detail)),
 	}
 }
+
+// Invite собирает письмо-приглашение в библиотеку.
+// link — полный URL вида https://host/invite?token=...; ttl — срок жизни
+// ссылки. По ссылке получатель сам задаёт логин и пароль.
+func Invite(lang, libraryName, link, ttl string) Letter {
+	lang = Lang(lang)
+	if lang == "ru" {
+		subject := "Приглашение в библиотеку — " + libraryName
+		text := fmt.Sprintf(`Здравствуйте!
+
+Вас пригласили в библиотеку «%s».
+
+Чтобы создать учётную запись, перейдите по ссылке и задайте себе логин и
+пароль:
+%s
+
+Ссылка действует %s и может быть использована один раз.
+
+Если вы не ожидали приглашения, просто проигнорируйте это письмо.
+
+—
+Это письмо отправлено автоматически, отвечать на него не нужно.`,
+			libraryName, link, ttl)
+		htmlBody := fmt.Sprintf(`<p>Здравствуйте!</p>
+<p>Вас пригласили в библиотеку «%s».</p>
+<p><a href="%s">Создать учётную запись</a></p>
+<p>По ссылке вы зададите себе логин и пароль. Ссылка действует %s и может быть использована один раз.</p>
+<p>Если вы не ожидали приглашения, просто проигнорируйте это письмо.</p>
+<hr><p style="color:#888;font-size:12px">Это письмо отправлено автоматически, отвечать на него не нужно.</p>`,
+			html.EscapeString(libraryName), html.EscapeString(link), html.EscapeString(ttl))
+		return Letter{Subject: subject, Text: text, HTML: htmlBody}
+	}
+
+	subject := "Invitation to the library — " + libraryName
+	text := fmt.Sprintf(`Hello,
+
+You have been invited to the library "%s".
+
+To create an account, follow the link and choose your login and password:
+%s
+
+The link is valid for %s and can be used once.
+
+If you did not expect this invitation, just ignore this message.
+
+—
+This message was sent automatically; please do not reply.`,
+		libraryName, link, ttl)
+	htmlBody := fmt.Sprintf(`<p>Hello,</p>
+<p>You have been invited to the library "%s".</p>
+<p><a href="%s">Create an account</a></p>
+<p>You will choose your login and password. The link is valid for %s and can be used once.</p>
+<p>If you did not expect this invitation, just ignore this message.</p>
+<hr><p style="color:#888;font-size:12px">This message was sent automatically; please do not reply.</p>`,
+		html.EscapeString(libraryName), html.EscapeString(link), html.EscapeString(ttl))
+	return Letter{Subject: subject, Text: text, HTML: htmlBody}
+}

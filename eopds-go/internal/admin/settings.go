@@ -176,6 +176,31 @@ func (s *Server) settingsData(r *http.Request, data map[string]any) {
 			s.log.Warn("settings: list users", "err", err)
 		}
 		data["Users"] = users
+		// Права для отрисовки действий в таблице.
+		var actor *store.User
+		if u != nil {
+			actor = u
+			data["CanManage"] = rank(u.Role, u.IsRoot) >= 2 // moderator и выше
+			data["IsRealAdmin"] = rank(u.Role, u.IsRoot) >= 3
+			data["CurrentUID"] = u.ID
+		}
+		// Строки с предвычисленными правами (можно ли деактивировать/сбросить
+		// пароль/сменить роль/удалить) — чтобы шаблон не дублировал логику.
+		var rows []userRowView
+		for i := range users {
+			t := &users[i]
+			rows = append(rows, userRowView{
+				User:      t,
+				CanManage: actor != nil && canManageUser(actor, t),
+				CanRole:   actor != nil && canChangeRole(actor, t),
+				CanDelete: actor != nil && canDelete(actor, t),
+			})
+		}
+		data["UserRows"] = rows
+		// Код результата предыдущего действия (?users_flash=) — для плашки.
+		if f := r.URL.Query().Get("users_flash"); f != "" {
+			data["UsersFlash"] = f
+		}
 
 	case "scan":
 		paths, err := loadScanPaths(ctx, st)
