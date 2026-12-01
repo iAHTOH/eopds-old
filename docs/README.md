@@ -17,6 +17,7 @@
 - [versioning.md](versioning.md) — версионирование, схема БД, проверка обновлений.
 - [db-schema.md](db-schema.md) — схема БД Go-ядра: таблицы, индексы, миграции (`schema_version` 12).
 - [roadmap.md](roadmap.md) — план развития проекта.
+- [migration.md](migration.md) — план переезда в самостоятельный репозиторий `eopds` (выход из форка, выполнить перед первым релизом).
 
 ### Развёртывание
 - [deploy/docker.md](deploy/docker.md) — запуск в Docker (PostgreSQL и SQLite).
