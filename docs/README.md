@@ -33,6 +33,7 @@
 - [go/i18n-themes.md](go/i18n-themes.md) — темы оформления и локализация (ru/en).
 - [go/api.md](go/api.md) — HTTP API Go-сервиса: маршруты, `/api/health`, `/api/version`, статус скана.
 - [go/updater.md](go/updater.md) — самообновление (in-place self-update): Docker OTA и подмена бинарника, по образцу nginx-ui.
+- [prompt-updater-telegram.md](prompt-updater-telegram.md) — ТЗ-промт на два блока перед релизом: самообновление и Telegram-бот.
 - [go/library.md](go/library.md) — веб-библиотека Go (`/library/*`, алфавитный указатель, каркас страниц).
 - [go/reader.md](go/reader.md) — онлайн-читалка FB2 (`/library/book/{id}/read`, `/html`, `/progress`).
 - [go/opds.md](go/opds.md) — OPDS-каталог (1.2 Atom и 2.0 JSON), маршруты `/opds*`, acquisition/search.
