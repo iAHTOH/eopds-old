@@ -39,3 +39,8 @@ eopds-go/eopds-reset
 
 # Agent scratch (не для git)
 .agent-notes.local
+
+# Секреты dev-среды: локальные .env с токенами не коммитим
+docs/deploy/dev-env/*.env
+docs/deploy/dev-env/dev-env.env
+

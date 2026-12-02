@@ -51,8 +51,8 @@
 - [forum.md](forum.md) — интеграция с форумом eopds.ru (виджеты, источники).
 - [go/checkpoint.md](go/checkpoint.md) — точка останова: где остановились и с чего продолжить.
 - [go/dev-on-nas.md](go/dev-on-nas.md) — разработка в контейнере `dev-env` на NAS: раскладка, права, ограничения, переезд.
-
-## Соглашения
+- [deploy/dev-env/README.md](deploy/dev-env/README.md) — образ `dev-env` и OMV-стек: Dockerfile, compose, `GH_TOKEN`/git, права.
+- [de
 
 - Формат — Markdown (GFM).
 - Код и имена — в обратных кавычках.
