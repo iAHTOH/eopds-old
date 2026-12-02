@@ -90,12 +90,15 @@ func serve() error {
 	if config.Configured(cfg) {
 		st, err = openWithRetry(ctx, cfg, log, 15, 2*time.Second)
 	}
+	// Фоновая проверка обновлений: живёт до остановки процесса (ctxUpdate).
+	ctxUpdate, cancelUpdate := context.WithCancel(context.Background())
+	defer cancelUpdate()
 	if st != nil {
 		srv.SetStore(st)
 		log.Info("БД подключена", "type", cfg.DBType, "version", version.String())
 		// Фоновое обслуживание БД (уборка просроченных токенов почты и т.п.).
 		// Контекст живёт до конца serve (см. defer ниже).
-		stopMaintenance := srv.StartMaintenance(context.Background())
+		stopMaintenance := srv.StartMaintenance(ctxUpdate)
 		defer stopMaintenance()
 		// Применяем config.json (root-администратор, каталоги сканирования).
 		if err := srv.ApplyConfigOnStart(ctx); err != nil {
@@ -107,6 +110,10 @@ func serve() error {
 		}
 	} else {
 		log.Info("БД не подключена, откроется мастер установки", "reason", err)
+	}
+	// Апдейтер не зависит от БД: проверка релизов работает и до установки.
+	if !srv.StartUpdater(ctxUpdate) {
+		log.Info("самообновление неактивно", "interval", cfg.UpdateCheckInterval.String())
 	}
 
 	httpSrv := &http.Server{

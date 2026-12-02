@@ -41,6 +41,8 @@ var knownEventCategories = []string{
 	"scan.error",
 	"scan.start",
 	"settings.scan_dirs",
+	"update.applied",
+	"update.available",
 }
 
 // Каждая категория события должна иметь перевод на всех языках интерфейса.

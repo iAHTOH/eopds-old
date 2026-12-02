@@ -18,6 +18,8 @@ import (
 	"sync"
 	"time"
 
+	selfupdater "github.com/iAHTOH/go-selfupdater"
+
 	"github.com/iAHTOH/eopds/eopds-go/internal/config"
 	"github.com/iAHTOH/eopds/eopds-go/internal/emailcheck"
 	"github.com/iAHTOH/eopds/eopds-go/internal/i18n"
@@ -46,6 +48,20 @@ type Server struct {
 	// Ограничители публичных форм (сброс пароля): по адресу и по IP.
 	resetByEmail *rateLimiter
 	resetByIP    *rateLimiter
+
+	// updater — самообновление (проверка релизов на GitHub и подмена
+	// бинарника). nil, если отключено конфигурацией или окружение
+	// не позволяет определить путь к исполняемому файлу.
+	updater *selfupdater.Updater
+	// stopMaintenance — остановка фонового обслуживания БД (выставляется
+	// в StartMaintenance); нужна для корректного завершения перед
+	// перезапуском после самообновления.
+	stopMaintenance func()
+
+	// otaMu — мьютекс состоявшейся Docker-операции обновления (Docker OTA).
+	// Держится с момента запуска helper-контейнера до его завершения, чтобы
+	// повторный запрос не запустил вторую операцию (см. update_docker.go).
+	otaMu sync.Mutex
 }
 
 // New создаёт сервер и строит наборы шаблонов.
@@ -59,6 +75,9 @@ func New(cfg config.Config, log *slog.Logger) (*Server, error) {
 		resetByEmail: newRateLimiter(resetPerEmailLimit, resetPerEmailWindow),
 		resetByIP:    newRateLimiter(resetPerIPLimit, resetPerIPWindow)}
 	s.mail = newMailService(s)
+	// Самообновление: апдейтер создаётся сразу (статус нужен разделу
+	// «Обновления»), фоновая проверка стартует из main через StartUpdater.
+	s.initUpdater()
 	pageFiles := map[string]string{
 		"install":         "templates/install.html",
 		"home":            "templates/home.html",
@@ -204,6 +223,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /settings/mail/verify", s.requireAuth(s.requireRole("admin", s.handleVerifyMail)))
 	mux.HandleFunc("POST /settings/mail/test", s.requireAuth(s.requireRole("admin", s.handleTestMail)))
 	mux.HandleFunc("POST /settings/mail/clear", s.requireAuth(s.requireRole("admin", s.handleClearMailLog)))
+	// Обновления (самообновление): проверка и применение — только admin.
+	mux.HandleFunc("GET /settings/update", s.requireAuth(s.requireRole("admin", s.handleUpdatePage)))
+	mux.HandleFunc("POST /settings/update/check", s.requireAuth(s.requireRole("admin", s.handleUpdatePageCheck)))
+	mux.HandleFunc("POST /settings/update/apply", s.requireAuth(s.requireRole("admin", s.handleUpdatePageApply)))
 	// Пользователи: создание/деактивация/пароль — модератор и выше (с
 	// ограничениями по рангу см. settings_users.go); смена роли и удаление —
 	// только admin.
@@ -224,6 +247,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /settings/profile/verify/code", s.requireAuth(s.handleVerifyCode))
 	mux.HandleFunc("GET /settings/avatar", s.requireAuth(s.handleAvatarServe))
 	mux.HandleFunc("GET /healthz", s.handleHealth)
+	// Самообновление: статус — чтение, проверка/применение — POST
+	// (CSRF проверяется в requireAuth → csrfGuard). Только role admin.
+	mux.HandleFunc("GET /api/admin/update",
+		s.requireAuth(s.requireRole("admin", s.handleUpdateStatus)))
+	mux.HandleFunc("POST /api/admin/update/check",
+		s.requireAuth(s.requireRole("admin", s.handleUpdateCheck)))
+	mux.HandleFunc("POST /api/admin/update/apply",
+		s.requireAuth(s.requireRole("admin", s.handleUpdateApply)))
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("GET /api/version", s.handleVersion)
 	// Аутентификация выполняется в каждом обработчике (requireAuth), поэтому

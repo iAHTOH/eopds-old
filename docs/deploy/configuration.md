@@ -32,7 +32,19 @@
 | `EOPDS_ROOT_LIB` | путь к библиотеке **внутри контейнера** (по умолчанию `/books`) |
 | `EOPDS_HOST_LIB` | тот же каталог, но **как он виден на хосте** (например, `/srv/disk/e-Book`); используется для маппинга путей, введённых пользователем |
 | `EOPDS_UPDATE_SOURCE` | источник проверки версий (`https://eopds.ru/latest.json` / `github` / `off`) |
+| `EOPDS_UPDATE_CHECK_INTERVAL` | период фоновой проверки обновлений (duration, например `6h`); `0` — самообновление отключено |
+| `EOPDS_UPDATE_PRERELEASE` | `true` — учитывать пре-релизы при проверке (по умолчанию `false`) |
+| `EOPDS_GITHUB_TOKEN` | PAT для GitHub API (лимиты запросов, приватный репозиторий); необязателен |
+| `IN_CONTAINER` | `1` — принудительно считать окружение контейнером (признак для самообновления) |
+| `EOPDS_UPDATE_DOCKER` | `0` — отключить обновление контейнера из UI (Docker OTA); по умолчанию включено при смонтированном сокете |
+| `EOPDS_UPDATE_DOCKER_IMAGE` | образ helper-контейнера для OTA (`docker:cli` по умолчанию) |
+| `DOCKER_HOST` | адрес Docker API для OTA (`unix:///var/run/docker.sock` по умолчанию) |
+| `EOPDS_SELF_CONTAINER_ID` | явно задать id своего контейнера (для нестандартных hostname) |
 | `EOPDS_FORUM_SOURCE` | источник последних тем форума (`https://eopds.ru/api/latest-topics`) |
+
+> Самообновление подробно — [../go/self-update.md](../go/self-update.md).
+> `EOPDS_UPDATE_SOURCE` относится к прежнему эндпоинту `/api/upgrade-check`
+> (Python-совместимость, в Go-версии не используется).
 
 ### Пути библиотеки: хост и контейнер
 

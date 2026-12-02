@@ -23,6 +23,11 @@ services:
       dockerfile: Dockerfile.go
     image: eopds-go:test
     container_name: eopds-go
+    # Доступ к Docker-сокету: контейнер работает от UID 1000, а сокет
+    # принадлежит группе docker (GID 982 на hnas). group_add даёт процессу
+    # доступ к /var/run/docker.sock без прав root.
+    group_add:
+      - "982"
     environment:
       # Контракт развёртывания: только пути и адрес. БД — в config.json.
       EOPDS_CONFIG_DIR: /config
@@ -38,6 +43,11 @@ services:
       - /docker/eopds_test:/config
       # Коллекция книг (read-only). Что сканировать — в config.json (scan_paths).
       - /srv/dev-disk-by-uuid-e831fb0d-2bba-40eb-813f-ea2c8df2b113/e-Book:/books:ro
+      # Docker-сокет — для самообновления контейнера из веб-интерфейса (OTA).
+      # Требует docker:cli в образе? Нет: helper-контейнер запускается из
+      # "docker:cli" через сам сокет. Смонтировав сокет, мы разрешаем только
+      # updates; при желании отключите EOPDS_UPDATE_DOCKER=0.
+      - /var/run/docker.sock:/var/run/docker.sock
     ports:
       # Внешний 8088 -> внутренний 8080 (проксируется Nginx-ui на
       # https://eopds_test.iahtoh.ru).

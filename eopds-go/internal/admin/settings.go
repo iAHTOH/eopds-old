@@ -231,6 +231,11 @@ func (s *Server) settingsData(r *http.Request, data map[string]any) {
 
 	case "mail":
 		s.mailData(r, data, st)
+
+	case "updates":
+		// Самообновление доступно и без БД, но раздел доступен только
+		// администратору — данные готовим всегда, чтобы показать статус.
+		s.updateData(r, data)
 	}
 }
 

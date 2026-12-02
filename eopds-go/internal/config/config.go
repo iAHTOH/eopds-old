@@ -28,6 +28,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // DBType — тип СУБД.
@@ -76,6 +77,16 @@ type Config struct {
 	HostLib string // EOPDS_HOST_LIB — путь библиотеки на хосте
 	RootLib string // EOPDS_ROOT_LIB — путь библиотеки внутри контейнера
 
+	// Самообновление (см. docs/go/self-update.md).
+	// UpdateCheckInterval — период фоновой проверки релизов на GitHub
+	// (EOPDS_UPDATE_CHECK_INTERVAL, по умолчанию 6h; 0 — проверки выключены).
+	// UpdatePrerelease — учитывать пре-релизы (EOPDS_UPDATE_PRERELEASE).
+	// GitHubToken — опциональный PAT (EOPDS_GITHUB_TOKEN): повышает лимит
+	// GitHub API и даёт доступ к приватному репозиторию.
+	UpdateCheckInterval time.Duration
+	UpdatePrerelease    bool
+	GitHubToken         string
+
 	// Корневой администратор из конфига (может быть пустым).
 	Admin AdminConfig
 }
@@ -115,8 +126,15 @@ func Default() Config {
 		ConfigDir: "/config",
 		ScanPaths: nil,
 		RootLib:   "/books", // контракт развёртывания: библиотека в /books
+
+		// Проверка обновлений включена по умолчанию раз в 6 часов.
+		UpdateCheckInterval: DefaultUpdateCheckInterval,
+		UpdatePrerelease:    false,
 	}
 }
+
+// DefaultUpdateCheckInterval — период фоновой проверки релизов по умолчанию.
+const DefaultUpdateCheckInterval = 6 * time.Hour
 
 // ConfigPath возвращает путь к единому файлу конфигурации.
 func ConfigPath(configDir string) string {
@@ -188,6 +206,9 @@ func Load() (Config, error) {
 	if os.Getenv("EOPDS_DB_TYPE") != "" {
 		cfg.applyEnv()
 	}
+	// Обновления читаются из ENV всегда (независимо от того, сконфигурирована
+	// ли БД): проверка версий не требует хранилища.
+	cfg.applyUpdateEnv()
 
 	if loadErr != nil {
 		return cfg, loadErr
@@ -267,6 +288,34 @@ func (c *Config) applyEnv() {
 		c.DBPath = v
 	}
 }
+
+// applyUpdateEnv читает ENV самообновления:
+//
+//	EOPDS_UPDATE_CHECK_INTERVAL — период проверки (duration, например 6h);
+//	                              "0" (или 0s) — проверки выключены;
+//	EOPDS_UPDATE_PRERELEASE     — учитывать пре-релизы (bool, напр. true/1);
+//	EOPDS_GITHUB_TOKEN          — токен GitHub API (опционально).
+//
+// Некорректные значения игнорируются: сервис продолжает работать со
+// значением по умолчанию, чтобы опечатка в ENV не мешала запуску.
+func (c *Config) applyUpdateEnv() {
+	if v := strings.TrimSpace(os.Getenv("EOPDS_UPDATE_CHECK_INTERVAL")); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d >= 0 {
+			c.UpdateCheckInterval = d
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("EOPDS_UPDATE_PRERELEASE")); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			c.UpdatePrerelease = b
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("EOPDS_GITHUB_TOKEN")); v != "" {
+		c.GitHubToken = v
+	}
+}
+
+// UpdatesEnabled сообщает, нужно ли запускать фоновую проверку обновлений.
+func (c Config) UpdatesEnabled() bool { return c.UpdateCheckInterval > 0 }
 
 // applyDBFile читает legacy /config/db.json (только БД).
 func (c *Config) applyDBFile() error {

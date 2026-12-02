@@ -37,8 +37,25 @@ const (
 func (s *Server) StartMaintenance(ctx context.Context) (stop func()) {
 	s.LogMaintenanceStart()
 	ctx, cancel := context.WithCancel(ctx)
+	// Запоминаем остановку, чтобы beforeRestart (самообновление) мог
+	// аккуратно завершить обслуживание перед перезапуском процесса.
+	s.mu.Lock()
+	s.stopMaintenance = cancel
+	s.mu.Unlock()
 	go s.maintenanceLoop(ctx)
 	return cancel
+}
+
+// StopMaintenance останавливает фоновое обслуживание, если оно запущено.
+// Безопасна для повторных вызовов и вызова до старта.
+func (s *Server) StopMaintenance() {
+	s.mu.Lock()
+	stop := s.stopMaintenance
+	s.stopMaintenance = nil
+	s.mu.Unlock()
+	if stop != nil {
+		stop()
+	}
 }
 
 // maintenanceLoop — цикл обслуживания.

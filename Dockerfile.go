@@ -9,7 +9,9 @@ WORKDIR /src
 # Опционально: короткий git-хэш через --build-arg COMMIT=...
 ARG COMMIT=unknown
 
-# Зависимости (кэшируемый слой).
+# Зависимости (кэшируемый слой). go-selfupdater подключается по
+# опубликованному тегу (см. eopds-go/go.mod), поэтому образ собирается из
+# исходников без локальных checkout'ов. Сборка — docs/deploy/docker.md.
 COPY eopds-go/go.mod eopds-go/go.sum ./
 RUN go mod download
 

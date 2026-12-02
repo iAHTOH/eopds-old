@@ -85,12 +85,14 @@
 | `mail.password_reset_done` | info | `email` | пароль сменён по ссылке из письма |
 | `mail.reset_rate_limited` | warn | `email`, `by_email`, `by_ip`, `retry_after` | превышен лимит запросов сброса (адрес маскируется) |
 | `mail.tokens_purged` | info | `count` | обслуживание: удалены просроченные/использованные токены |
+| `update.available` | info | `version` | доступна новая версия eopds (проверка обновлений) |
+| `update.applied` | info | `version` | применено обновление до версии `version` |
 
 Каждая категория имеет сообщение в `internal/i18n/translations.json` под
 ключом `ev.<category>` с подстановками `{book}`, `{path}`, `{error}`,
 `{created}`, `{updated}`, `{errors}`, `{elapsed}`, `{count}`, `{books}`,
 `{user}`, `{host}`, `{port}`, `{security}`, `{enabled}`, `{template}`, `{to}`,
-`{email}`, `{by_email}`, `{by_ip}`, `{retry_after}`. Роль и имя инициатора
+`{email}`, `{by_email}`, `{by_ip}`, `{retry_after}`, `{version}`. Роль и имя инициатора
 оформляются в шаблоне отдельно (с мягкой подсветкой роли).
 
 > **При добавлении события** обязательно добавьте категорию в

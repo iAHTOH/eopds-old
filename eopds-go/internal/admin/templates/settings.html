@@ -10,7 +10,9 @@
     {{template "settings_mail" .}}
     {{else if eq .Sec "general"}}
     {{template "settings_general" .}}
-    {{else if or (eq .Sec "log") (eq .Sec "updates") (eq .Sec "invites") (eq .Sec "requests")}}
+    {{else if eq .Sec "updates"}}
+    {{template "settings_updates" .}}
+    {{else if or (eq .Sec "log") (eq .Sec "invites") (eq .Sec "requests")}}
     {{template "settings_stub" .}}
     {{else}}
     {{template "settings_general" .}}
@@ -518,6 +520,133 @@
 </form>
 </section>
 {{template "pw_toggle_script"}}
+{{end}}
+
+{{define "settings_updates"}}
+{{$st := .UpdStatus}}
+<header class="card-head">
+  <h1>{{T "settings.nav_updates"}}</h1>
+  <p class="muted">{{T "upd.subtitle"}}</p>
+</header>
+
+{{/* Плашка результата действия (?upd=…). */}}
+{{if .UpdFlash}}
+<div class="alert {{if or (eq .UpdFlash "applied") (eq .UpdFlash "latest")}}alert-ok{{else if eq .UpdFlash "found"}}alert-info{{end}}" role="status">
+  {{T (printf "upd.flash.%s" .UpdFlash)}}
+</div>
+{{end}}
+
+<div class="upd-status">
+  <div class="upd-row">
+    <span class="muted">{{T "upd.current"}}:</span>
+    <b>{{.CurrentVersion}}</b>
+  </div>
+  {{if .UpdEnabled}}
+  <div class="upd-row">
+    <span class="muted">{{T "upd.latest"}}:</span>
+    {{if $st.LatestVersion}}<b>{{$st.LatestVersion}}</b>{{else}}<span class="muted">—</span>{{end}}
+    {{if $st.UpdateAvailable}}<span class="badge badge-admin">{{T "upd.available"}}</span>{{end}}
+  </div>
+  <div class="upd-row">
+    <span class="muted">{{T "upd.checked_at"}}:</span>
+    {{if .UpdCheckedAt}}{{.UpdCheckedAt}}{{else}}<span class="muted">{{T "upd.never"}}</span>{{end}}
+  </div>
+  <div class="upd-row">
+    <span class="muted">{{T "upd.mode"}}:</span>
+    {{if and $st.InContainer .UpdDockerOTA}}<span class="badge badge-admin">{{T "upd.mode_docker"}}</span>
+    {{else if $st.InContainer}}<span class="badge badge-reader">{{T "upd.mode_container"}}</span>
+    {{else if $st.CanSelfUpdate}}<span class="badge badge-admin">{{T "upd.mode_binary"}}</span>
+    {{else}}<span class="badge badge-moderator">{{T "upd.mode_readonly"}}</span>{{end}}
+  </div>
+  {{else}}
+  <div class="alert" role="alert">{{T "upd.disabled"}}</div>
+  {{end}}
+</div>
+
+{{/* Ход операции обновления контейнера через Docker. */}}
+{{if .UpdOTA.Phase}}
+{{if or (eq .UpdOTA.Phase "starting") (eq .UpdOTA.Phase "prepared")}}
+<div class="alert alert-info" role="status">{{T "upd.ota_progress"}}</div>
+{{else if eq .UpdOTA.Phase "failed"}}
+<div class="alert" role="alert">{{T "upd.ota_failed"}}{{if .UpdOTA.Message}}: {{.UpdOTA.Message}}{{end}}</div>
+{{end}}
+{{end}}
+
+{{if $st.LastError}}
+<div class="alert" role="alert">{{T "upd.last_error"}}: {{$st.LastError}}</div>
+{{end}}
+
+{{if .UpdEnabled}}
+{{if and $st.InContainer .UpdDockerOTA}}
+<h2 class="section-title">{{T "upd.how_docker"}}</h2>
+<p class="muted">{{T "upd.docker_hint"}}</p>
+{{else if $st.InContainer}}
+<h2 class="section-title">{{T "upd.how_container"}}</h2>
+<p class="muted">{{T "upd.container_hint"}}</p>
+<pre class="upd-cmd"><code>docker compose pull &amp;&amp; docker compose up -d</code></pre>
+{{else if not $st.CanSelfUpdate}}
+<h2 class="section-title">{{T "upd.how_manual"}}</h2>
+<p class="muted">{{T "upd.manual_hint"}}</p>
+{{if $st.ReleaseURL}}<p><a href="{{$st.ReleaseURL}}" target="_blank" rel="noopener">{{T "upd.release_page"}}</a></p>{{end}}
+{{end}}
+
+<h2 class="section-title" id="version">{{T "upd.actions"}}</h2>
+<section class="form-section">
+  <div class="form-actions">
+    <form method="post" action="/settings/update/check" class="inline-form">
+      {{csrfField}}
+      <button type="submit" class="btn">{{T "upd.check"}}</button>
+    </form>
+    {{if and $st.UpdateAvailable (or $st.CanSelfUpdate (and $st.InContainer $.UpdDockerOTA))}}
+    <form method="post" action="/settings/update/apply" class="inline-form" id="upd-apply-form">
+      {{csrfField}}
+      <button type="submit" class="btn btn-accent" id="upd-apply-btn">{{T "upd.apply"}}</button>
+    </form>
+    {{end}}
+  </div>
+  {{if $st.ReleaseNotes}}
+  <details class="upd-notes">
+    <summary>{{T "upd.notes"}}</summary>
+    <pre class="upd-notes-body">{{$st.ReleaseNotes}}</pre>
+  </details>
+  {{end}}
+</section>
+
+{{/* После применения бинарник подменён, процесс перезапустится через ~0.5 с.
+     Страница опрашивает /api/health и перезагружается, когда сервис поднялся. */}}
+<script>
+(function(){
+  var form = document.getElementById('upd-apply-form');
+  if (!form) return;
+  var btn = document.getElementById('upd-apply-btn');
+  form.addEventListener('submit', function(){
+    if (btn) { btn.disabled = true; btn.classList.add('is-busy'); }
+  });
+})();
+</script>
+{{if eq .UpdFlash "applied"}}
+<div class="alert alert-info" id="upd-restart" role="status">{{T "upd.restarting"}}</div>
+<script>
+(function(){
+  // Опрос /api/health до подъёма сервиса после перезапуска.
+  var box = document.getElementById('upd-restart');
+  var tries = 0;
+  function poll(){
+    tries++;
+    fetch('/api/health', {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(st){
+        if (st && st.version && st.version !== 'dev') { location.reload(); return; }
+        if (tries > 75) { if (box) box.textContent = 'Timeout.'; return; }
+        setTimeout(poll, 1000);
+      })
+      .catch(function(){ if (tries <= 75) setTimeout(poll, 1000); });
+  }
+  setTimeout(poll, 1500);
+})();
+</script>
+{{end}}
+{{end}}
 {{end}}
 
 {{define "settings_stub"}}

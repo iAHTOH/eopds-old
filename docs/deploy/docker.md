@@ -88,3 +88,38 @@ docker compose down
 Пример адреса: `https://books.example.com`.
 
 См. также [configuration.md](configuration.md).
+
+## Самообновление в контейнере
+
+В контейнере бинарник подменить нельзя: раздел «Настройки → Обновления»
+показывает команду для хоста:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+Сервис при этом сообщает о доступной версии (журнал «Сообщения системы»,
+событие `update.available`). Период проверки — `EOPDS_UPDATE_CHECK_INTERVAL`
+(по умолчанию `6h`, `0` — выключить). Подробнее —
+[../go/self-update.md](../go/self-update.md).
+
+## Сборка образа
+
+Зависимость `github.com/iAHTOH/go-selfupdater` подключается по
+опубликованному тегу (см. `eopds-go/go.mod`), поэтому `replace` на локальный
+путь не нужен — образ собирается из исходников:
+
+```bash
+docker compose -f docker-compose.hnas.yml build eopds-go
+docker compose -f docker-compose.hnas.yml up -d eopds-go
+```
+
+Для локальной разработки без тега можно временно вернуть `replace`:
+
+```bash
+cd eopds-go && go mod edit -replace github.com/iAHTOH/go-selfupdater=../../go-selfupdater
+# ... разработка ...
+git checkout go.mod go.sum   # вернуть зависимость по тегу
+```
+
+Сборка требует доступа к прокси модулей Go (`proxy.golang.org` / GitHub).

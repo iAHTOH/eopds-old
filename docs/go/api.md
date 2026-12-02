@@ -189,6 +189,48 @@ read-only эндпоинты доступны без неё.
 }
 ```
 
+## `GET /api/admin/update`
+
+> Самообновление — см. [self-update.md](self-update.md).
+
+Снимок состояния апдейтера. Только `admin` (иначе `403`).
+
+```json
+{
+  "current_version": "0.68.6",
+  "latest_version": "0.69.0",
+  "update_available": true,
+  "in_container": false,
+  "can_self_update": true,
+  "release_url": "https://github.com/iAHTOH/eopds/releases/tag/v0.69.0",
+  "release_notes": "…",
+  "last_checked_at": "2026-02-01T10:00:00Z"
+}
+```
+
+При `EOPDS_UPDATE_CHECK_INTERVAL=0` — `{"current_version": "…", "enabled": false, "can_self_update": false, "in_container": false}`.
+
+## `POST /api/admin/update/check`
+
+Принудительная проверка релизов (таймаут 30 с). Только `admin`, с CSRF-токеном.
+
+| Код | Тело |
+|---|---|
+| `200` | снимок статуса (как у `GET`) |
+| `409` | `{"error": "update already in progress"}` |
+| `502` | `{"error": "…", …статус}` — ошибка GitHub |
+
+## `POST /api/admin/update/apply`
+
+Скачивание, проверка SHA-256 и подмена бинарника с перезапуском. Только `admin`.
+
+| Код | Смысл |
+|---|---|
+| `202` | `{"status": "restarting"}` — обновление применено (в контейнере с OTA — `{"status":"restarting","mode":"docker"}`) |
+| `400` | подмена невозможна (контейнер без OTA / нет прав на запись / локальный образ / нет сокета) |
+| `409` | обновления нет / уже идёт обновление |
+| `500` | ошибка скачивания, проверки суммы или запуска helper'а |
+
 ## `GET /library/suggest`
 
 Подсказки живого поиска для веб-библиотеки (используется фронтендом строки поиска).

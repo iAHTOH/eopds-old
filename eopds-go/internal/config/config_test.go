@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 // TestResolveLibraryPath проверяет маппинг «хост-путь → контейнерный путь»:
 // пользователь вводит абсолютный путь на хосте, а сканер/чтение файлов
@@ -58,5 +61,53 @@ func TestLibraryRootResolves(t *testing.T) {
 	empty := Config{RootLib: "/books"}
 	if got := empty.LibraryRoot(); got != "/books" {
 		t.Errorf("LibraryRoot() пустой = %q, want /books", got)
+	}
+}
+
+// TestApplyUpdateEnv проверяет разбор ENV самообновления: период проверки
+// (duration, 0 — выключено), учёт пре-релизов и токен GitHub.
+func TestApplyUpdateEnv(t *testing.T) {
+	cases := []struct {
+		name     string
+		interval string
+		pre      string
+		token    string
+		wantInt  time.Duration
+		wantPre  bool
+		wantTok  string
+	}{
+		{"по умолчанию", "", "", "", DefaultUpdateCheckInterval, false, ""},
+		{"явный интервал", "30m", "", "", 30 * time.Minute, false, ""},
+		{"выключено нулём", "0", "", "", 0, false, ""},
+		{"выключено 0s", "0s", "", "", 0, false, ""},
+		{"пре-релизы", "6h", "true", "", 6 * time.Hour, true, ""},
+		{"пре-релизы единицей", "", "1", "", DefaultUpdateCheckInterval, true, ""},
+		{"токен", "", "", "ghp_x", DefaultUpdateCheckInterval, false, "ghp_x"},
+		// Некорректные значения игнорируются — остаются значения по умолчанию.
+		{"мусор в интервале", "шесть часов", "", "", DefaultUpdateCheckInterval, false, ""},
+		{"отрицательный интервал", "-1h", "", "", DefaultUpdateCheckInterval, false, ""},
+		{"мусор в bool", "", "yes-maybe", "", DefaultUpdateCheckInterval, false, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("EOPDS_UPDATE_CHECK_INTERVAL", c.interval)
+			t.Setenv("EOPDS_UPDATE_PRERELEASE", c.pre)
+			t.Setenv("EOPDS_GITHUB_TOKEN", c.token)
+
+			cfg := Default()
+			cfg.applyUpdateEnv()
+			if cfg.UpdateCheckInterval != c.wantInt {
+				t.Errorf("UpdateCheckInterval = %v, want %v", cfg.UpdateCheckInterval, c.wantInt)
+			}
+			if cfg.UpdatePrerelease != c.wantPre {
+				t.Errorf("UpdatePrerelease = %v, want %v", cfg.UpdatePrerelease, c.wantPre)
+			}
+			if cfg.GitHubToken != c.wantTok {
+				t.Errorf("GitHubToken = %q, want %q", cfg.GitHubToken, c.wantTok)
+			}
+			if got, want := cfg.UpdatesEnabled(), c.wantInt > 0; got != want {
+				t.Errorf("UpdatesEnabled = %v, want %v", got, want)
+			}
+		})
 	}
 }
